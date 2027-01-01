@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Merged with the Info.plist Xcode generates. The URLs come from build settings:
+	     Debug points at the local dev servers, Release at the deployed ones. -->
+	<key>BookMapperAPIURL</key>
+	<string>$(BOOKMAPPER_API_URL)</string>
+	<key>BookMapperWebURL</key>
+	<string>$(BOOKMAPPER_WEB_URL)</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<!-- Lets Debug builds talk to http://localhost. Has no effect on other hosts. -->
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

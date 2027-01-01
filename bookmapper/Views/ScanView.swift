@@ -6,6 +6,7 @@ import AVFoundation
 struct ScanView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
+    @Environment(SyncService.self) private var sync
 
     @State private var phase: Phase = .scanning
     @State private var cameraAuthorized: Bool?
@@ -261,6 +262,7 @@ struct ScanView: View {
 
     private func add(_ book: BookMetadata) {
         modelContext.insert(Book(book))
+        sync.scheduleSync()
         addedCount += 1
         lastAddedTitle = book.title
         resume()

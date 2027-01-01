@@ -19,9 +19,30 @@ final class Book {
     var source: String = ""
     var dateAdded: Date = Date()
 
+    // MARK: Sync
+    // Optional so catalogs saved before sync existed migrate without a custom migration;
+    // SyncService.prepareLocalBooks() fills them in on launch.
+
+    /// The book's id on the server. Made on this device, so a book keeps one identity offline and online.
+    var remoteID: UUID?
+    /// When the book was last edited. The newest edit wins when two devices change the same book.
+    var updatedAt: Date?
+    /// True when this device has changes the server hasn't seen yet.
+    var needsSync: Bool = true
+
     init(_ metadata: BookMetadata) {
         apply(metadata)
         dateAdded = metadata.dateAdded ?? .now
+        remoteID = UUID()
+        updatedAt = .now
+        needsSync = true
+    }
+
+    /// Applies an edit made on this device and queues it for the next sync.
+    func edit(_ metadata: BookMetadata) {
+        apply(metadata)
+        updatedAt = .now
+        needsSync = true
     }
 
     /// Copies every field except `dateAdded` from the metadata.
@@ -60,7 +81,26 @@ final class Book {
     }
 }
 
+/// A book deleted on this device whose deletion hasn't reached the server yet.
+@Model
+final class PendingDeletion {
+    var remoteID: UUID = UUID()
+    var deletedAt: Date = Date()
+
+    init(remoteID: UUID) {
+        self.remoteID = remoteID
+    }
+}
+
 extension ModelContext {
+    /// Deletes a book here and remembers to delete it on the server and other devices too.
+    func deleteBook(_ book: Book) {
+        if let remoteID = book.remoteID {
+            insert(PendingDeletion(remoteID: remoteID))
+        }
+        delete(book)
+    }
+
     func book(withISBN isbn13: String) -> Book? {
         var descriptor = FetchDescriptor<Book>(predicate: #Predicate { $0.isbn13 == isbn13 })
         descriptor.fetchLimit = 1

@@ -27,6 +27,13 @@ struct BookLookupService: Sendable {
         return URLSession(configuration: config)
     }()
 
+    /// Open Library mixes machine tags ("nyt:hardcover-fiction=2021-05-23", "series:Dune") in with
+    /// real subjects. Drops those and duplicates, and keeps the first eight. Matches the server.
+    private func cleanSubjects(_ subjects: [String]) -> [String] {
+        var seen = Set<String>()
+        return Array(subjects.filter { !$0.contains(":") && seen.insert($0.lowercased()).inserted }.prefix(8))
+    }
+
     // MARK: - ISBN lookup
 
     /// Returns nil when neither source knows the ISBN. Throws only if both sources were unreachable.
@@ -90,7 +97,7 @@ struct BookLookupService: Sendable {
         m.publishedDate = edition.publishDate ?? ""
         m.pageCount = edition.numberOfPages
         m.coverURL = edition.cover?.large ?? edition.cover?.medium
-        m.subjects = Array((edition.subjects ?? []).map(\.name).prefix(8))
+        m.subjects = cleanSubjects((edition.subjects ?? []).map(\.name))
         m.source = "Open Library"
         return m
     }
@@ -119,7 +126,7 @@ struct BookLookupService: Sendable {
             m.publishedDate = doc.firstPublishYear.map(String.init) ?? ""
             m.pageCount = doc.numberOfPagesMedian
             m.coverURL = doc.coverI.flatMap { URL(string: "https://covers.openlibrary.org/b/id/\($0)-L.jpg") }
-            m.subjects = Array((doc.subject ?? []).prefix(8))
+            m.subjects = cleanSubjects(doc.subject ?? [])
             m.source = "Open Library"
             return m
         }
@@ -179,7 +186,7 @@ struct BookLookupService: Sendable {
         if let link = info.imageLinks?.thumbnail ?? info.imageLinks?.smallThumbnail {
             m.coverURL = URL(string: link.replacingOccurrences(of: "http://", with: "https://"))
         }
-        m.subjects = info.categories ?? []
+        m.subjects = cleanSubjects(info.categories ?? [])
         m.summary = info.description ?? ""
         m.source = "Google Books"
         return m

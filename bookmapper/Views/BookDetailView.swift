@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct BookDetailView: View {
+    @Environment(SyncService.self) private var sync
     let book: Book
     @State private var isEditing = false
 
@@ -68,7 +69,8 @@ struct BookDetailView: View {
         .sheet(isPresented: $isEditing) {
             NavigationStack {
                 BookEditView(draft: book.metadata) { updated in
-                    book.apply(updated)
+                    book.edit(updated)
+                    sync.scheduleSync()
                     isEditing = false
                 }
                 .toolbar {

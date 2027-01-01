@@ -3,6 +3,8 @@ import SwiftData
 
 struct CatalogView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(AccountStore.self) private var account
+    @Environment(SyncService.self) private var sync
     @Query(sort: \Book.dateAdded, order: .reverse) private var books: [Book]
 
     @State private var searchText = ""
@@ -18,7 +20,7 @@ struct CatalogView: View {
     }
 
     enum ActiveSheet: Identifiable {
-        case search, manual, export
+        case search, manual, export, account
         var id: Self { self }
     }
 
@@ -70,6 +72,8 @@ struct CatalogView: View {
                 }
             case .export:
                 ExportView(books: books.map(\.metadata))
+            case .account:
+                AccountView()
             }
         }
         .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.json]) { result in
@@ -96,11 +100,20 @@ struct CatalogView: View {
                 }
                 .onDelete { offsets in
                     let shown = visibleBooks
-                    for index in offsets { modelContext.delete(shown[index]) }
+                    for index in offsets { modelContext.deleteBook(shown[index]) }
+                    sync.scheduleSync()
                 }
             } footer: {
-                Text(books.count == 1 ? "1 book" : "\(books.count) books")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(books.count == 1 ? "1 book" : "\(books.count) books")
+                    if account.isSignedIn {
+                        SyncStatusRow().labelStyle(.titleAndIcon)
+                    }
+                }
             }
+        }
+        .refreshable {
+            await sync.syncNow()
         }
         .searchable(text: $searchText, prompt: "Title, author, ISBN")
         .overlay {
@@ -124,6 +137,9 @@ struct CatalogView: View {
             .buttonStyle(.borderedProminent)
             Button("Search by Title or Author") { activeSheet = .search }
             Button("Import Catalog") { showingImporter = true }
+            if account.isAvailable && !account.isSignedIn {
+                Button("Sign In to Sync") { activeSheet = .account }
+            }
         }
     }
 
@@ -143,6 +159,13 @@ struct CatalogView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button {
+                activeSheet = .account
+            } label: {
+                Label("Account & Sync", systemImage: account.isSignedIn ? "person.crop.circle.fill" : "person.crop.circle")
+            }
+        }
         ToolbarItem(placement: .topBarLeading) {
             Menu {
                 Button {
@@ -191,6 +214,7 @@ struct CatalogView: View {
 
     private func add(_ metadata: BookMetadata) {
         modelContext.insert(Book(metadata))
+        sync.scheduleSync()
     }
 
     private func isInCatalog(_ metadata: BookMetadata) -> Bool {
@@ -222,6 +246,10 @@ struct CatalogView: View {
 }
 
 #Preview {
+    let container = try! ModelContainer(for: Book.self, PendingDeletion.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+    let account = AccountStore(api: nil)
     CatalogView()
-        .modelContainer(for: Book.self, inMemory: true)
+        .modelContainer(container)
+        .environment(account)
+        .environment(SyncService(container: container, account: account, api: nil))
 }
