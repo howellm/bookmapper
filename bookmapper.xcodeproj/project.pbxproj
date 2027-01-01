@@ -204,7 +204,7 @@
 		B00C0000000000000000BBB4 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				BOOKMAPPER_API_URL = "";
+				BOOKMAPPER_API_URL = "https://bookmapper-api.onrender.com";
 				BOOKMAPPER_WEB_URL = "https://howellm.github.io/bookmapper";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
