@@ -5,7 +5,7 @@
 <header class="topbar">
     <nav class="topbar-inner">
         <a class="brand" href="">
-            <span class="brand-mark" aria-hidden="true">▥</span> BookMapper
+            <img class="brand-icon" src="icon-192.png" width="28" height="28" alt="" /> BookMapper
         </a>
         <AuthorizeView>
             <Authorized>
@@ -14,10 +14,12 @@
                 <NavLink class="nav-link" href="settings">Settings</NavLink>
                 <span class="nav-spacer"></span>
                 <span class="nav-email">@context.User.Identity?.Name</span>
+                <ThemeToggle />
                 <button class="button subtle small" @onclick="SignOut">Sign out</button>
             </Authorized>
             <NotAuthorized>
                 <span class="nav-spacer"></span>
+                <ThemeToggle />
                 <NavLink class="nav-link" href="login">Sign in</NavLink>
                 <a class="button small" href="register">Create account</a>
             </NotAuthorized>

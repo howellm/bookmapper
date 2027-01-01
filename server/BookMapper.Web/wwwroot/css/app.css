@@ -1,45 +1,39 @@
-/* BookMapper web. One hand-written stylesheet: warm paper tones, a deep green accent, serif headings. */
+/* BookMapper web. One hand-written stylesheet that follows the iPhone app: the iOS system palette
+   (grouped backgrounds, secondary labels, separators), the app's copper accent and the system font.
+   Every color is a light-dark() pair, so the page follows the device, or data-theme on <html> when the
+   visitor picks Light or Dark. */
 
 :root {
-    --bg: #f7f3ec;
-    --surface: #ffffff;
-    --surface-2: #efe9df;
-    --ink: #1f2420;
-    --muted: #5f655f;
-    --faint: #8a8f89;
-    --line: #e1d9cc;
-    --accent: #2e6b57;
-    --accent-ink: #ffffff;
-    --accent-soft: #dcebe4;
-    --danger: #b3412e;
-    --danger-soft: #f8e1dc;
-    --warn-soft: #fbefd3;
+    color-scheme: light dark;
+
+    --bg: light-dark(#f2f2f7, #000000);            /* systemGroupedBackground */
+    --surface: light-dark(#ffffff, #1c1c1e);       /* secondarySystemGroupedBackground */
+    --surface-2: light-dark(#e5e5ea, #2c2c2e);     /* systemGray5 / tertiary */
+    --field: light-dark(#ffffff, #2c2c2e);
+    --fill: light-dark(rgb(118 118 128 / 12%), rgb(118 118 128 / 24%));
+    --segment: light-dark(#ffffff, #636366);
+    --ink: light-dark(#000000, #ffffff);
+    --muted: light-dark(#6c6c70, #aeaeb2);
+    --faint: light-dark(#8a8a8e, #8d8d93);
+    --line: light-dark(#d1d1d6, #38383a);          /* opaque separator */
+    --accent: light-dark(#c76b2e, #e0894f);        /* the app's AccentColor */
+    --accent-text: light-dark(#a9561f, #eb9a63);   /* accent for text on surfaces, AA contrast */
+    --accent-ink: light-dark(#ffffff, #1c1c1e);
+    --accent-soft: light-dark(#f8e9de, #36230f);
+    --danger: light-dark(#d70015, #ff6961);
+    --danger-soft: light-dark(#ffe5e5, #3b1d1b);
+    --warn: light-dark(#8a5a00, #ffd60a);
+    --warn-soft: light-dark(#fff4d6, #3a3018);
+    --shadow-color: light-dark(rgb(0 0 0 / 7%), rgb(0 0 0 / 45%));
+    --shadow: 0 1px 2px var(--shadow-color), 0 4px 16px var(--shadow-color);
+    --backdrop: light-dark(rgb(0 0 0 / 35%), rgb(0 0 0 / 60%));
     --radius: 12px;
-    --shadow: 0 1px 2px rgb(40 30 10 / 6%), 0 4px 16px rgb(40 30 10 / 6%);
-    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-    color-scheme: light;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-    :root {
-        --bg: #161916;
-        --surface: #1f231f;
-        --surface-2: #272c27;
-        --ink: #ebe8e1;
-        --muted: #a9ada6;
-        --faint: #7d827b;
-        --line: #343a34;
-        --accent: #6fbf9f;
-        --accent-ink: #0f1f18;
-        --accent-soft: #23372e;
-        --danger: #f08a75;
-        --danger-soft: #3a2420;
-        --warn-soft: #3a3120;
-        --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 4px 16px rgb(0 0 0 / 25%);
-        color-scheme: dark;
-    }
-}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -54,12 +48,12 @@ body {
 
 #app { min-height: 100vh; display: flex; flex-direction: column; }
 
-h1, h2, h3 { font-family: var(--serif); font-weight: 600; line-height: 1.2; margin: 0 0 .4em; }
+h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.15; letter-spacing: -.015em; margin: 0 0 .4em; }
 h1 { font-size: clamp(1.7rem, 3vw, 2.2rem); }
 h2 { font-size: 1.35rem; }
 h1:focus { outline: none; }
 p { margin: 0 0 1em; }
-a { color: var(--accent); }
+a { color: var(--accent-text); }
 small { font-weight: 400; color: var(--faint); }
 
 .muted { color: var(--muted); }
@@ -71,7 +65,9 @@ small { font-weight: 400; color: var(--faint); }
 /* Layout */
 
 .topbar {
-    background: var(--surface);
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
     border-bottom: 1px solid var(--line);
     position: sticky;
     top: 0;
@@ -89,7 +85,7 @@ small { font-weight: 400; color: var(--faint); }
 }
 
 .brand {
-    font-family: var(--serif);
+    font-family: var(--display);
     font-weight: 700;
     font-size: 1.2rem;
     color: var(--ink);
@@ -97,13 +93,31 @@ small { font-weight: 400; color: var(--faint); }
     margin-right: .5rem;
 }
 
-.brand-mark { color: var(--accent); }
+.brand { display: inline-flex; align-items: center; gap: .5rem; }
+.brand-icon { border-radius: 22%; box-shadow: 0 0 0 .5px var(--line); }
 
 .nav-link { color: var(--muted); text-decoration: none; font-weight: 500; }
-.nav-link:hover, .nav-link.active { color: var(--ink); }
-.nav-link.active { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 6px; text-decoration-thickness: 2px; }
+.nav-link:hover { color: var(--ink); }
+.nav-link.active { color: var(--accent-text); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 6px; text-decoration-thickness: 2px; }
 .nav-spacer { flex: 1; }
 .nav-email { color: var(--faint); font-size: .875rem; }
+
+.theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    border-radius: 999px;
+    background: var(--fill);
+    color: var(--ink);
+    cursor: pointer;
+}
+
+.theme-toggle:hover { background: var(--surface-2); }
+.theme-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.theme-toggle svg { width: 1.05rem; height: 1.05rem; }
 
 .page {
     flex: 1;
@@ -143,7 +157,7 @@ small { font-weight: 400; color: var(--faint); }
     gap: .4em;
     padding: .6rem 1.1rem;
     border: 1px solid transparent;
-    border-radius: 999px;
+    border-radius: 10px;
     background: var(--accent);
     color: var(--accent-ink);
     font: 600 .95rem var(--sans);
@@ -158,16 +172,16 @@ small { font-weight: 400; color: var(--faint); }
 .button.small { padding: .35rem .8rem; font-size: .85rem; }
 .button.large { padding: .8rem 1.5rem; font-size: 1.05rem; }
 .button.wide { width: 100%; }
-.button.subtle { background: transparent; color: var(--ink); border-color: var(--line); }
+.button.subtle { background: var(--fill); color: var(--accent-text); }
 .button.subtle:hover { background: var(--surface-2); filter: none; }
-.button.danger { background: var(--danger); color: #fff; }
-.button.danger.subtle { background: transparent; color: var(--danger); border-color: var(--line); }
+.button.danger { background: var(--danger); color: light-dark(#fff, #1c1c1e); }
+.button.danger.subtle { background: var(--fill); color: var(--danger); }
 
 .link {
     background: none;
     border: 0;
     padding: 0;
-    color: var(--accent);
+    color: var(--accent-text);
     font: inherit;
     text-decoration: underline;
     cursor: pointer;
@@ -186,8 +200,8 @@ input:not([type=checkbox]), textarea, select {
     width: 100%;
     padding: .6rem .75rem;
     border: 1px solid var(--line);
-    border-radius: 8px;
-    background: var(--surface);
+    border-radius: 10px;
+    background: var(--field);
     color: var(--ink);
     font: inherit;
 }
@@ -201,10 +215,8 @@ input:focus, textarea:focus, select:focus, .button:focus-visible, .book-card:foc
 
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
 .field-hint { font-size: .85rem; }
-.field-hint.warn { color: #9a6a00; }
+.field-hint.warn { color: var(--warn); }
 .field-hint.error { color: var(--danger); }
-
-@media (prefers-color-scheme: dark) { .field-hint.warn { color: #e0b357; } }
 
 .check { display: flex; gap: .55rem; align-items: center; font-weight: 500; margin-bottom: .5rem; cursor: pointer; }
 .check input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
@@ -213,9 +225,9 @@ input:focus, textarea:focus, select:focus, .button:focus-visible, .book-card:foc
     display: flex;
     align-items: stretch;
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: 10px;
     overflow: hidden;
-    background: var(--surface);
+    background: var(--field);
 }
 
 .prefixed .prefix {
@@ -246,7 +258,7 @@ input:focus, textarea:focus, select:focus, .button:focus-visible, .book-card:foc
 .alert.error { background: var(--danger-soft); color: var(--danger); }
 .alert.success { background: var(--accent-soft); }
 .alert.warn { background: var(--warn-soft); }
-.saved { color: var(--accent); font-weight: 600; }
+.saved { color: var(--accent-text); font-weight: 600; }
 
 /* Auth */
 
@@ -254,7 +266,7 @@ input:focus, textarea:focus, select:focus, .button:focus-visible, .book-card:foc
     max-width: 26rem;
     margin: 2rem auto;
     background: var(--surface);
-    border: 1px solid var(--line);
+    border: 1px solid transparent;
     border-radius: var(--radius);
     padding: 2rem;
     box-shadow: var(--shadow);
@@ -300,7 +312,7 @@ input:focus, textarea:focus, select:focus, .button:focus-visible, .book-card:foc
 
 .features article, .panel {
     background: var(--surface);
-    border: 1px solid var(--line);
+    border: 1px solid transparent;
     border-radius: var(--radius);
     padding: 1.5rem;
 }
@@ -336,7 +348,7 @@ input:focus, textarea:focus, select:focus, .button:focus-visible, .book-card:foc
 }
 
 .book-card .cover { width: 100%; margin-bottom: .45rem; transition: transform .15s, box-shadow .15s; }
-.book-card:hover .cover { transform: translateY(-3px); box-shadow: 0 8px 20px rgb(40 30 10 / 18%); }
+.book-card:hover .cover { transform: translateY(-3px); box-shadow: 0 8px 20px var(--shadow-color), 0 2px 6px var(--shadow-color); }
 .book-card-title { font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .book-card-meta { font-size: .85rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .book-card-meta.faint { color: var(--faint); }
@@ -362,7 +374,7 @@ input:focus, textarea:focus, select:focus, .button:focus-visible, .book-card:foc
     padding: .75rem;
     background: linear-gradient(160deg, hsl(var(--hue) 40% 42%), hsl(var(--hue) 45% 30%));
     color: #fff;
-    font-family: var(--serif);
+    font-family: var(--display);
     font-weight: 600;
     text-align: center;
     overflow: hidden;
@@ -379,20 +391,26 @@ input:focus, textarea:focus, select:focus, .button:focus-visible, .book-card:foc
 
 /* Add books */
 
-.tabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--line); margin-bottom: 1.5rem; }
+.tabs {
+    display: inline-flex;
+    gap: 2px;
+    padding: 2px;
+    margin-bottom: 1.5rem;
+    background: var(--fill);
+    border-radius: 9px;
+}
 
 .tab {
     background: none;
     border: 0;
-    border-bottom: 2px solid transparent;
-    padding: .6rem 1rem;
-    margin-bottom: -1px;
-    color: var(--muted);
-    font: 600 .95rem var(--sans);
+    border-radius: 7px;
+    padding: .4rem 1.1rem;
+    color: var(--ink);
+    font: 500 .9rem var(--sans);
     cursor: pointer;
 }
 
-.tab.active { color: var(--ink); border-bottom-color: var(--accent); }
+.tab.active { background: var(--segment); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / 12%), 0 1px 1px rgb(0 0 0 / 4%); }
 
 .result-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
 
@@ -402,7 +420,7 @@ input:focus, textarea:focus, select:focus, .button:focus-visible, .book-card:foc
     align-items: center;
     width: 100%;
     padding: .65rem .8rem;
-    border: 1px solid var(--line);
+    border: 1px solid transparent;
     border-radius: var(--radius);
     background: var(--surface);
     color: var(--ink);
@@ -432,7 +450,7 @@ input:focus, textarea:focus, select:focus, .button:focus-visible, .book-card:foc
     word-break: break-all;
 }
 
-.danger-zone { border-color: var(--danger-soft); }
+.danger-zone { border-color: var(--danger-soft) !important; }
 
 /* Empty states */
 
@@ -458,7 +476,7 @@ input:focus, textarea:focus, select:focus, .button:focus-visible, .book-card:foc
 .dialog-backdrop {
     position: fixed;
     inset: 0;
-    background: rgb(20 15 5 / 55%);
+    background: var(--backdrop);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -501,10 +519,10 @@ input:focus, textarea:focus, select:focus, .button:focus-visible, .book-card:foc
     margin: auto;
     text-align: center;
     color: var(--muted);
-    font-family: var(--serif);
+    font-family: var(--display);
 }
 
-.boot .brand-mark { font-size: 3rem; display: block; animation: pulse 1.2s ease-in-out infinite; }
+.boot .brand-icon { display: block; margin: 0 auto .75rem; animation: pulse 1.2s ease-in-out infinite; }
 
 @keyframes pulse { 50% { opacity: .35; } }
 

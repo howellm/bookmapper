@@ -9,6 +9,7 @@ struct CatalogView: View {
 
     @State private var searchText = ""
     @State private var sort: CatalogSort = .dateAdded
+    @AppStorage(Appearance.storageKey) private var appearance: Appearance = .system
     @State private var activeSheet: ActiveSheet?
     @State private var showingScanner = false
     @State private var showingImporter = false
@@ -183,6 +184,12 @@ struct CatalogView: View {
                 Picker("Sort By", selection: $sort) {
                     ForEach(CatalogSort.allCases) { Text($0.rawValue).tag($0) }
                 }
+                Picker(selection: $appearance) {
+                    ForEach(Appearance.allCases) { Text($0.title).tag($0) }
+                } label: {
+                    Label("Appearance", systemImage: "circle.lefthalf.filled")
+                }
+                .pickerStyle(.menu)
             } label: {
                 Image(systemName: "ellipsis.circle")
             }

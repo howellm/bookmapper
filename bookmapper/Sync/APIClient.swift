@@ -112,7 +112,7 @@ struct APIClient: Sendable {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await Self.session.data(for: request)
+            (data, response) = try await Self.send(request, retryIfDropped: path != "api/auth/register")
         } catch {
             throw APIError.offline
         }
@@ -129,6 +129,17 @@ struct APIClient: Sendable {
             let problem = try? Self.decoder.decode(Problem.self, from: data)
             let messages = problem?.errors?.values.flatMap { $0 } ?? []
             throw APIError.rejected(messages.isEmpty ? [problem?.title ?? "The server couldn't do that (error \(http.statusCode))."] : messages)
+        }
+    }
+
+    /// A reused connection can be dropped mid-request (URLError.networkConnectionLost), which happens with
+    /// HTTP/3 to hosts that sleep between requests. Apple's advice is to retry once. Everything except
+    /// registration is safe to repeat: sync merges by newest edit, and the rest don't change anything twice.
+    private static func send(_ request: URLRequest, retryIfDropped: Bool) async throws -> (Data, URLResponse) {
+        do {
+            return try await session.data(for: request)
+        } catch let error as URLError where error.code == .networkConnectionLost && retryIfDropped {
+            return try await session.data(for: request)
         }
     }
 

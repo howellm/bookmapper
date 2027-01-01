@@ -68,7 +68,7 @@ final class SyncService {
             status = .idle
             lastSyncedAt = .now
         } catch APIError.unauthorized {
-            status = .idle // AccountStore has already signed out and explained why
+            status = .idle // AccountStore has signed out and explained why
         } catch {
             status = .failed(error.localizedDescription)
         }
@@ -111,7 +111,8 @@ final class SyncService {
             let sentVersions = Dictionary(bookBatch.map { ($0.remoteID!, $0.updatedAt) }, uniquingKeysWith: { a, _ in a })
             let changes = bookBatch.map(Self.dto(from:)) + deletionBatch.map(Self.tombstone(for:))
 
-            let response = try await api.sync(SyncRequest(since: since, changes: changes), token: account.accessToken())
+            let request = SyncRequest(since: since, changes: changes)
+            let response = try await account.authorized { try await api.sync(request, token: $0) }
 
             for book in bookBatch where book.updatedAt == sentVersions[book.remoteID!] ?? nil {
                 book.needsSync = false
@@ -152,7 +153,7 @@ final class SyncService {
     /// First sync with an account: a book already on the server (added on the web or another phone) that is also
     /// on this device with the same ISBN becomes one book, instead of a duplicate. The newer copy wins.
     private func adoptMatchingServerBooks(_ api: APIClient) async throws {
-        let server = try await api.sync(SyncRequest(since: 0, changes: []), token: account.accessToken()).changes
+        let server = try await account.authorized { try await api.sync(SyncRequest(since: 0, changes: []), token: $0) }.changes
         var localByISBN: [String: Book] = [:]
         for book in try context.fetch(FetchDescriptor<Book>()) where !book.isbn13.isEmpty {
             localByISBN[book.isbn13] = localByISBN[book.isbn13] ?? book

@@ -7,9 +7,27 @@
     <meta name="description" content="BookMapper: scan your books with your iPhone, manage your library on the web, and share your shelf." />
     <title>BookMapper</title>
     <base href="/" />
+    <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+    <script>
+        // Apply the saved appearance before anything draws, so a Dark choice never flashes light.
+        window.bmTheme = {
+            get: function () { return document.documentElement.dataset.theme || "system"; },
+            set: function (theme) {
+                var root = document.documentElement;
+                if (theme === "light" || theme === "dark") root.dataset.theme = theme; else delete root.dataset.theme;
+                try {
+                    if (theme === "light" || theme === "dark") localStorage.setItem("bm-theme", theme);
+                    else localStorage.removeItem("bm-theme");
+                } catch (e) { }
+            }
+        };
+        try { window.bmTheme.set(localStorage.getItem("bm-theme")); } catch (e) { }
+    </script>
     <link rel="preload" id="webassembly" />
     <link rel="stylesheet" href="css/app.css" />
     <link rel="icon" type="image/png" href="favicon.png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link href="BookMapper.Web.styles.css" rel="stylesheet" />
     <script type="importmap"></script>
 </head>
@@ -17,7 +35,7 @@
 <body>
     <div id="app">
         <div class="boot">
-            <span class="brand-mark" aria-hidden="true">▥</span>
+            <img class="brand-icon" src="icon-192.png" width="72" height="72" alt="" />
             <p>Loading BookMapper…</p>
         </div>
     </div>

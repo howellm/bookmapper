@@ -60,14 +60,32 @@ final class AccountStore {
     /// Deletes the account and everything stored on the server. Books on this device are kept.
     func deleteAccount() async throws {
         guard let api else { return }
-        try await api.deleteAccount(token: accessToken())
+        try await authorized { try await api.deleteAccount(token: $0) }
         signOut()
     }
 
+    /// Runs a request that needs the account. If the server turns down a token this device thought was
+    /// still good (the password changed elsewhere, or the server's keys were reset), renews it once and
+    /// tries again; if that's refused too, signs out and says why.
+    func authorized<T>(_ request: (String) async throws -> T) async throws -> T {
+        do {
+            return try await request(accessToken())
+        } catch APIError.unauthorized where isSignedIn {
+            do {
+                return try await request(accessToken(forceRefresh: true))
+            } catch APIError.unauthorized {
+                if isSignedIn { signOut(notice: Self.signedOutNotice) }
+                throw APIError.unauthorized
+            }
+        }
+    }
+
+    private static let signedOutNotice = "Your session ended, so you were signed out. Sign in again to keep syncing."
+
     /// A current access token, renewed first if it's about to expire. Signs out if renewal is refused.
-    func accessToken() async throws -> String {
+    private func accessToken(forceRefresh: Bool = false) async throws -> String {
         guard let api, let session else { throw APIError.unauthorized }
-        if session.expiresAt.timeIntervalSinceNow > 120 { return session.accessToken }
+        if !forceRefresh, session.expiresAt.timeIntervalSinceNow > 120 { return session.accessToken }
 
         // Several requests may need a fresh token at once; they share one refresh.
         if let refreshTask { return try await refreshTask.value }
@@ -81,7 +99,7 @@ final class AccountStore {
         do {
             return try await task.value
         } catch APIError.unauthorized {
-            signOut(notice: "You were signed out because your session expired. Sign in again to keep syncing.")
+            signOut(notice: Self.signedOutNotice)
             throw APIError.unauthorized
         }
     }

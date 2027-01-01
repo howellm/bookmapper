@@ -4,6 +4,7 @@ import SwiftData
 @main
 struct BookMapperApp: App {
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(Appearance.storageKey) private var appearance: Appearance = .system
 
     private let container: ModelContainer
     @State private var account: AccountStore
@@ -25,6 +26,7 @@ struct BookMapperApp: App {
             CatalogView()
                 .environment(account)
                 .environment(sync)
+                .preferredColorScheme(appearance.colorScheme)
         }
         .modelContainer(container)
         .onChange(of: scenePhase) { _, phase in
