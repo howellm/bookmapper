@@ -132,14 +132,21 @@ struct APIClient: Sendable {
         }
     }
 
-    /// A reused connection can be dropped mid-request (URLError.networkConnectionLost), which happens with
-    /// HTTP/3 to hosts that sleep between requests. Apple's advice is to retry once. Everything except
-    /// registration is safe to repeat: sync merges by newest edit, and the rest don't change anything twice.
+    /// The host advertises HTTP/3 (Alt-Svc), and once a session has seen that it uses QUIC for every request.
+    /// Some networks, and the iOS Simulator, drop QUIC connections right after the handshake
+    /// (URLError.networkConnectionLost), and a retry on the same session takes QUIC again and fails the same way.
+    /// So the retry goes through a brand-new ephemeral session: it has no Alt-Svc memory, so it connects over
+    /// TCP (HTTP/2). Everything except registration is safe to repeat: sync merges by newest edit, and the rest
+    /// don't change anything twice.
     private static func send(_ request: URLRequest, retryIfDropped: Bool) async throws -> (Data, URLResponse) {
         do {
             return try await session.data(for: request)
         } catch let error as URLError where error.code == .networkConnectionLost && retryIfDropped {
-            return try await session.data(for: request)
+            let config = URLSessionConfiguration.ephemeral
+            config.timeoutIntervalForRequest = 60
+            let fallback = URLSession(configuration: config)
+            defer { fallback.finishTasksAndInvalidate() }
+            return try await fallback.data(for: request)
         }
     }
 
