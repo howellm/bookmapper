@@ -1,0 +1,139 @@
+@page "/settings"
+@attribute [Authorize]
+@inject ApiClient Api
+@inject AuthService Auth
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>Settings · BookMapper</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>Settings</h1>
+        @if (_profile is not null)
+        {
+            <p class="muted">@_profile.Email · @(_profile.BookCount == 1 ? "1 book" : $"{_profile.BookCount:N0} books")</p>
+        }
+    </div>
+</div>
+
+<ErrorList Errors="_loadErrors" />
+
+@if (_profile is not null)
+{
+    <section class="panel">
+        <h2>Public shelf</h2>
+        <p class="muted">
+            Share a read-only page of your library with anyone who has the link. Covers, titles, authors and summaries
+            are shown; your notes never are.
+        </p>
+
+        <form @onsubmit="SaveShelfAsync">
+            <ErrorList Errors="_shelfErrors" />
+            <label class="field">
+                <span>Handle <small>@HandleRules.Description</small></span>
+                <span class="prefixed">
+                    <span class="prefix">@ShelfBase</span>
+                    <input @bind="_handle" @bind:event="oninput" maxlength="30" autocomplete="off" spellcheck="false" placeholder="your-name" />
+                </span>
+            </label>
+            <label class="check">
+                <input type="checkbox" @bind="_public" />
+                <span>Share my shelf publicly</span>
+            </label>
+            <div class="actions">
+                <button class="button" type="submit" disabled="@_busy">@(_busy ? "Saving…" : "Save")</button>
+                @if (_shelfSaved)
+                {
+                    <span class="saved" role="status">Saved</span>
+                }
+            </div>
+        </form>
+
+        @if (_profile.ShelfPublic && _profile.Handle is not null)
+        {
+            <div class="share-box">
+                <a href="@ShelfUrl" target="_blank" rel="noopener">@ShelfUrl</a>
+                <button class="button subtle small" type="button" @onclick="CopyLinkAsync">@(_copied ? "Copied" : "Copy link")</button>
+            </div>
+        }
+    </section>
+
+    <section class="panel danger-zone">
+        <h2>Delete account</h2>
+        <p class="muted">Permanently deletes your account and all @_profile.BookCount books in it, on the web and on your phone. This can't be undone.</p>
+        <button class="button danger" type="button" @onclick="DeleteAccountAsync" disabled="@_busy">Delete my account</button>
+    </section>
+}
+
+@code {
+    private ProfileDto? _profile;
+    private string _handle = "";
+    private bool _public, _busy, _shelfSaved, _copied;
+    private IReadOnlyList<string> _loadErrors = [], _shelfErrors = [];
+
+    private string ShelfBase => Navigation.BaseUri.Replace("https://", "").Replace("http://", "") + "u/";
+    private string ShelfUrl => $"{Navigation.BaseUri}u/{_profile?.Handle}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            SetProfile(await Api.GetProfileAsync());
+        }
+        catch (ApiException e)
+        {
+            _loadErrors = e.Messages;
+        }
+    }
+
+    private void SetProfile(ProfileDto profile)
+    {
+        _profile = profile;
+        _handle = profile.Handle ?? "";
+        _public = profile.ShelfPublic;
+    }
+
+    private async Task SaveShelfAsync()
+    {
+        _busy = true;
+        _shelfSaved = false;
+        _shelfErrors = [];
+        try
+        {
+            SetProfile(await Api.SaveProfileAsync(new UpdateProfileRequest { Handle = _handle, ShelfPublic = _public }));
+            _shelfSaved = true;
+        }
+        catch (ApiException e)
+        {
+            _shelfErrors = e.Messages;
+        }
+        _busy = false;
+    }
+
+    private async Task CopyLinkAsync()
+    {
+        await JS.InvokeVoidAsync("navigator.clipboard.writeText", ShelfUrl);
+        _copied = true;
+    }
+
+    private async Task DeleteAccountAsync()
+    {
+        var confirmed = await JS.InvokeAsync<bool>("confirm",
+            $"Delete your BookMapper account and all {_profile!.BookCount} books? This can't be undone.");
+        if (!confirmed) return;
+
+        _busy = true;
+        try
+        {
+            await Api.DeleteAccountAsync();
+            await Auth.LogoutAsync();
+            Navigation.NavigateTo("");
+        }
+        catch (ApiException e)
+        {
+            _loadErrors = e.Messages;
+            _busy = false;
+        }
+    }
+}

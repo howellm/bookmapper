@@ -1,0 +1,30 @@
+@* A book cover, or a colored stand-in with the title when there is no cover or it fails to load. *@
+
+@if (!string.IsNullOrEmpty(Url) && !_failed)
+{
+    <img class="cover @Class" src="@Url" alt="Cover of @Title" loading="lazy" @onerror="() => _failed = true" />
+}
+else
+{
+    <div class="cover cover-placeholder @Class" style="--hue: @Hue" aria-label="No cover for @Title">
+        <span>@Title</span>
+    </div>
+}
+
+@code {
+    [Parameter] public string? Url { get; set; }
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string Class { get; set; } = "";
+
+    private bool _failed;
+    private string? _lastUrl;
+
+    protected override void OnParametersSet()
+    {
+        if (Url != _lastUrl) _failed = false;
+        _lastUrl = Url;
+    }
+
+    /// <summary>A stable color per title, so a placeholder looks the same every visit.</summary>
+    private int Hue => Title.Aggregate(7, (hash, c) => unchecked(hash * 31 + c)) is var h ? Math.Abs(h % 360) : 0;
+}

@@ -1,0 +1,32 @@
+@* One book in a grid. A link on the library page; a button that opens details on public shelves. *@
+
+@if (Href is not null)
+{
+    <a class="book-card" href="@Href">@Body</a>
+}
+else
+{
+    <button type="button" class="book-card" @onclick="OnClick">@Body</button>
+}
+
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public List<string> Authors { get; set; } = [];
+    [Parameter] public string? CoverUrl { get; set; }
+    [Parameter] public string? Year { get; set; }
+    [Parameter] public string? Href { get; set; }
+    [Parameter] public EventCallback OnClick { get; set; }
+
+    private RenderFragment Body => @<text>
+        <BookCover Url="@CoverUrl" Title="@Title" />
+        <span class="book-card-title">@Title</span>
+        @if (Authors.Count > 0)
+        {
+            <span class="book-card-meta">@string.Join(", ", Authors)</span>
+        }
+        @if (!string.IsNullOrEmpty(Year))
+        {
+            <span class="book-card-meta faint">@Year</span>
+        }
+    </text>;
+}

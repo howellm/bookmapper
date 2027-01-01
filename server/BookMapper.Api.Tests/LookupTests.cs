@@ -17,6 +17,7 @@ public sealed class LookupTests(ApiFactory factory) : IClassFixture<ApiFactory>
                 "publishers": [ { "name": "Ballantine Books" } ],
                 "publish_date": "2021",
                 "number_of_pages": 476,
+                "subjects": [ { "name": "Science fiction" }, { "name": "nyt:combined-print-fiction=2021-05-23" } ],
                 "cover": { "large": "https://covers.openlibrary.org/b/id/1-L.jpg" }
             } }
             """);
@@ -38,6 +39,7 @@ public sealed class LookupTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal("A lone astronaut must save the earth.", book.Summary); // from Google
         Assert.Equal("https://covers.openlibrary.org/b/id/1-L.jpg", book.CoverUrl); // Open Library's cover is kept
         Assert.Equal("0593135202", book.Isbn10); // derived from the ISBN-13
+        Assert.Equal(["Science fiction"], book.Subjects); // Open Library's machine tags are dropped
     }
 
     [Fact]

@@ -1,0 +1,46 @@
+@page "/register"
+@inject AuthService Auth
+@inject NavigationManager Navigation
+
+<PageTitle>Create an account · BookMapper</PageTitle>
+
+<section class="auth-card">
+    <h1>Create an account</h1>
+    <p class="muted">Free. One account for the web and the iPhone app.</p>
+    <ErrorList Errors="_errors" />
+    <form @onsubmit="SubmitAsync">
+        <label class="field">
+            <span>Email</span>
+            <input type="email" @bind="_email" autocomplete="username" required autofocus />
+        </label>
+        <label class="field">
+            <span>Password <small>at least 8 characters, with a number and a lowercase letter</small></span>
+            <input type="password" @bind="_password" autocomplete="new-password" required minlength="8" />
+        </label>
+        <button class="button wide" type="submit" disabled="@_busy">@(_busy ? "Creating account…" : "Create account")</button>
+    </form>
+    <p class="muted center">Already have one? <a href="login@(ReturnQuery)">Sign in</a></p>
+</section>
+
+@code {
+    [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
+
+    private string _email = "", _password = "";
+    private bool _busy;
+    private IReadOnlyList<string> _errors = [];
+
+    private string ReturnQuery => string.IsNullOrEmpty(ReturnUrl) ? "" : $"?returnUrl={Uri.EscapeDataString(ReturnUrl)}";
+
+    private async Task SubmitAsync()
+    {
+        _busy = true;
+        var result = await Auth.RegisterAsync(_email, _password);
+        _busy = false;
+        if (!result.Succeeded)
+        {
+            _errors = result.Errors;
+            return;
+        }
+        Navigation.NavigateTo(SafeReturnUrl.Resolve(ReturnUrl));
+    }
+}

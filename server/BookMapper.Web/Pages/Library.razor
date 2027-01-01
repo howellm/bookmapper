@@ -1,0 +1,109 @@
+@page "/library"
+@attribute [Authorize]
+@inject ApiClient Api
+
+<PageTitle>Library · BookMapper</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>Your library</h1>
+        @if (_books is not null)
+        {
+            <p class="muted">@CountLabel(_books.Count)@(Filtered.Count != _books.Count ? $" · {Filtered.Count} shown" : "")</p>
+        }
+    </div>
+    <a class="button" href="library/add">Add books</a>
+</div>
+
+<ErrorList Errors="_errors" />
+
+@if (_books is null)
+{
+    @if (_errors.Count == 0)
+    {
+        <p class="status">Loading your books…</p>
+    }
+}
+else if (_books.Count == 0)
+{
+    <section class="empty">
+        <h2>No books yet</h2>
+        <p>Add books here by ISBN or by searching, or scan them with the BookMapper iPhone app and they'll show up here.</p>
+        <a class="button" href="library/add">Add your first book</a>
+    </section>
+}
+else
+{
+    <div class="toolbar">
+        <input class="search" type="search" placeholder="Search title, author, ISBN, notes" aria-label="Search your library"
+               @bind="_query" @bind:event="oninput" />
+        <label class="select">
+            <span>Sort</span>
+            <select @bind="_sort">
+                <option value="@Sort.DateAdded">Date added</option>
+                <option value="@Sort.Title">Title</option>
+                <option value="@Sort.Author">Author</option>
+            </select>
+        </label>
+    </div>
+
+    @if (Filtered.Count == 0)
+    {
+        <p class="status">No books match “@_query”.</p>
+    }
+    <div class="book-grid">
+        @foreach (var book in Filtered)
+        {
+            <BookCard @key="book.Id" Title="@book.Title" Authors="book.Authors" CoverUrl="@book.CoverUrl"
+                      Year="@book.PublishedYear" Href="@($"library/{book.Id}")" />
+        }
+    </div>
+}
+
+@code {
+    private enum Sort { DateAdded, Title, Author }
+
+    private List<BookDto>? _books;
+    private IReadOnlyList<string> _errors = [];
+    private string _query = "";
+    private Sort _sort = Sort.DateAdded;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _books = await Api.GetBooksAsync();
+        }
+        catch (ApiException e)
+        {
+            _errors = e.Messages;
+        }
+    }
+
+    /// <summary>The same search and sort as the iOS catalog.</summary>
+    private List<BookDto> Filtered
+    {
+        get
+        {
+            IEnumerable<BookDto> books = _books ?? [];
+            var q = _query.Trim();
+            if (q.Length > 0)
+            {
+                books = books.Where(b => new[] { b.Title, b.Subtitle, b.Publisher, b.Isbn13, b.Isbn10, b.Notes, b.AuthorsDisplay }
+                    .Any(text => text.Contains(q, StringComparison.CurrentCultureIgnoreCase)));
+            }
+            return _sort switch
+            {
+                Sort.Title => books.OrderBy(b => b.Title, StringComparer.CurrentCultureIgnoreCase).ToList(),
+                Sort.Author => books.OrderBy(AuthorSortKey, StringComparer.CurrentCultureIgnoreCase).ThenBy(b => b.Title).ToList(),
+                _ => books.OrderByDescending(b => b.DateAdded).ToList(),
+            };
+        }
+    }
+
+    /// <summary>Last name of the first author.</summary>
+    private static string AuthorSortKey(BookDto book) =>
+        book.Authors.FirstOrDefault()?.Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? "";
+
+    private static string CountLabel(int count) => count == 1 ? "1 book" : $"{count:N0} books";
+}

@@ -70,6 +70,10 @@ public sealed class BookLookupService(HttpClient http, IMemoryCache cache, Micro
         return (ta.IsCompletedSuccessfully ? ta.Result : null, tb.IsCompletedSuccessfully ? tb.Result : null);
     }
 
+    /// <summary>Open Library mixes machine tags ("nyt:combined-print…", "genre:fantasy") into subjects; keep the readable ones.</summary>
+    private static List<string> CleanSubjects(IEnumerable<string>? subjects) =>
+        (subjects ?? []).Where(s => !s.Contains(':')).Distinct(StringComparer.OrdinalIgnoreCase).Take(8).ToList();
+
     private static void FillGaps(BookFields target, BookFields other)
     {
         if (target.Isbn10.Length == 0) target.Isbn10 = other.Isbn10;
@@ -102,7 +106,7 @@ public sealed class BookLookupService(HttpClient http, IMemoryCache cache, Micro
             PublishedDate = e.PublishDate ?? "",
             PageCount = e.NumberOfPages,
             CoverUrl = e.Cover?.Large ?? e.Cover?.Medium,
-            Subjects = e.Subjects?.Select(s => s.Name).Take(8).ToList() ?? [],
+            Subjects = CleanSubjects(e.Subjects?.Select(s => s.Name)),
             Source = "Open Library",
         };
     }
@@ -127,7 +131,7 @@ public sealed class BookLookupService(HttpClient http, IMemoryCache cache, Micro
                 PublishedDate = d.FirstPublishYear?.ToString() ?? "",
                 PageCount = d.NumberOfPagesMedian,
                 CoverUrl = d.CoverI is { } id ? $"https://covers.openlibrary.org/b/id/{id}-L.jpg" : null,
-                Subjects = d.Subject?.Take(8).ToList() ?? [],
+                Subjects = CleanSubjects(d.Subject),
                 Source = "Open Library",
             };
         }).ToList();

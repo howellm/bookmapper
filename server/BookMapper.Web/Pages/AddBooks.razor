@@ -1,0 +1,222 @@
+@page "/library/add"
+@attribute [Authorize]
+@inject ApiClient Api
+
+<PageTitle>Add books · BookMapper</PageTitle>
+
+<p class="breadcrumb"><a href="library">← Library</a></p>
+<div class="page-header">
+    <div>
+        <h1>Add books</h1>
+        <p class="muted">Type or paste an ISBN, search by title or author, or fill in the details yourself.</p>
+    </div>
+</div>
+
+@if (_lastAdded is not null)
+{
+    <div class="alert success" role="status">
+        Added “@_lastAdded.Title”. <a href="library/@_lastAdded.Id">Edit it</a> or add another.
+    </div>
+}
+
+<div class="tabs" role="tablist">
+    @foreach (var (mode, label) in Modes)
+    {
+        <button type="button" role="tab" class="tab @(mode == _mode ? "active" : "")" aria-selected="@(mode == _mode)"
+                @onclick="() => Switch(mode)">@label</button>
+    }
+</div>
+
+<ErrorList Errors="_errors" />
+
+@if (_draft is not null)
+{
+    @if (_duplicate)
+    {
+        <div class="alert warn">This ISBN is already in your library. You can still add another copy.</div>
+    }
+    <BookForm Initial="_draft" OnSave="AddAsync" Busy="_busy" SaveError="_saveError" SaveLabel="Add to library">
+        <button class="button subtle" type="button" @onclick="Reset">Cancel</button>
+    </BookForm>
+}
+else if (_mode == Mode.Isbn)
+{
+    <form class="inline-form" @onsubmit="LookupAsync">
+        <label class="field grow">
+            <span>ISBN <small>10 or 13 digits, dashes are fine</small></span>
+            <input @ref="_isbnInput" @bind="_isbn" @bind:event="oninput" inputmode="numeric" autocomplete="off" placeholder="978-0-547-92822-7" autofocus />
+        </label>
+        <button class="button" type="submit" disabled="@(_busy || _isbn.Trim().Length == 0)">@(_busy ? "Looking up…" : "Look up")</button>
+    </form>
+    @if (_notFoundIsbn is not null)
+    {
+        <div class="alert">
+            No match for @_notFoundIsbn. It may be very new, self-published, or missing from the free databases.
+            <button class="link" type="button" @onclick="() => Switch(Mode.Search)">Search by title or author</button>
+            or <button class="link" type="button" @onclick="() => StartManual(_notFoundIsbn)">enter it yourself</button>.
+        </div>
+    }
+}
+else if (_mode == Mode.Search)
+{
+    <form class="inline-form" @onsubmit="SearchAsync">
+        <label class="field grow">
+            <span>Title</span>
+            <input @bind="_title" @bind:event="oninput" autofocus />
+        </label>
+        <label class="field grow">
+            <span>Author</span>
+            <input @bind="_author" @bind:event="oninput" />
+        </label>
+        <button class="button" type="submit" disabled="@(_busy || (_title.Trim().Length == 0 && _author.Trim().Length == 0))">
+            @(_busy ? "Searching…" : "Search")
+        </button>
+    </form>
+    @if (_results is { Count: 0 })
+    {
+        <p class="status">Nothing found. Try fewer words, or <button class="link" type="button" @onclick="() => StartManual(null)">enter it yourself</button>.</p>
+    }
+    else if (_results is not null)
+    {
+        <p class="muted">Pick the edition you have. You can review the details before adding it.</p>
+        <ul class="result-list">
+            @foreach (var result in _results)
+            {
+                <li>
+                    <button type="button" class="result" @onclick="() => Pick(result)">
+                        <BookCover Url="@result.CoverUrl" Title="@result.Title" Class="small" />
+                        <span>
+                            <strong>@result.FullTitle</strong>
+                            <span class="muted">@result.AuthorsDisplay</span>
+                            <span class="faint small">@(string.Join(" · ", new[] { result.PublishedYear, result.Publisher, result.Isbn13 }.Where(s => s.Length > 0)))</span>
+                        </span>
+                    </button>
+                </li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    private enum Mode { Isbn, Search, Manual }
+
+    private static readonly (Mode, string)[] Modes = [(Mode.Isbn, "By ISBN"), (Mode.Search, "Search"), (Mode.Manual, "Enter manually")];
+
+    private Mode _mode = Mode.Isbn;
+    private string _isbn = "", _title = "", _author = "";
+    private string? _notFoundIsbn;
+    private List<BookFields>? _results;
+    private BookFields? _draft;
+    private bool _busy, _duplicate;
+    private BookDto? _lastAdded;
+    private IReadOnlyList<string> _errors = [];
+    private ApiException? _saveError;
+    private HashSet<string>? _ownedIsbns;
+    private ElementReference _isbnInput;
+    private bool _focusIsbn;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusIsbn && _mode == Mode.Isbn && _draft is null)
+        {
+            _focusIsbn = false;
+            await _isbnInput.FocusAsync();
+        }
+    }
+
+    private void Switch(Mode mode)
+    {
+        _mode = mode;
+        _errors = [];
+        _notFoundIsbn = null;
+        _draft = mode == Mode.Manual ? new BookFields { Source = "Manual" } : null;
+        _duplicate = false;
+    }
+
+    private void StartManual(string? isbn)
+    {
+        Switch(Mode.Manual);
+        _draft = new BookFields { Isbn13 = isbn ?? "", Source = "Manual" };
+    }
+
+    private void Reset() => Switch(_mode == Mode.Manual ? Mode.Isbn : _mode); // cancelling a manual entry goes back to ISBN
+
+    private async Task LookupAsync()
+    {
+        _errors = [];
+        _notFoundIsbn = null;
+        _lastAdded = null;
+        if (Isbn.Normalize(_isbn) is not { } isbn13)
+        {
+            _errors = ["That doesn't look like an ISBN. Check the digits, or search by title instead."];
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var found = await Api.LookupIsbnAsync(isbn13);
+            if (found is null) _notFoundIsbn = isbn13;
+            else await ShowDraftAsync(found);
+        }
+        catch (ApiException e)
+        {
+            _errors = e.Messages;
+        }
+        _busy = false;
+    }
+
+    private async Task SearchAsync()
+    {
+        _errors = [];
+        _lastAdded = null;
+        _busy = true;
+        try
+        {
+            _results = await Api.SearchAsync(_title, _author);
+        }
+        catch (ApiException e)
+        {
+            _errors = e.Messages;
+        }
+        _busy = false;
+    }
+
+    private Task Pick(BookFields result) => ShowDraftAsync(result);
+
+    private async Task ShowDraftAsync(BookFields book)
+    {
+        _draft = book;
+        _saveError = null;
+        try
+        {
+            _ownedIsbns ??= (await Api.GetBooksAsync()).Select(b => b.Isbn13).Where(i => i.Length > 0).ToHashSet();
+            _duplicate = book.Isbn13.Length > 0 && _ownedIsbns.Contains(book.Isbn13);
+        }
+        catch (ApiException)
+        {
+            _duplicate = false; // a nice-to-have check; don't block adding over it
+        }
+    }
+
+    private async Task AddAsync(BookFields book)
+    {
+        _busy = true;
+        _saveError = null;
+        try
+        {
+            _lastAdded = await Api.SaveBookAsync(Guid.NewGuid(), book);
+            if (book.Isbn13.Length > 0) _ownedIsbns?.Add(book.Isbn13);
+            // Straight back to an empty box for the next book, like the phone's scan-next flow.
+            _isbn = "";
+            _results = null;
+            Switch(_mode);
+            _focusIsbn = true;
+        }
+        catch (ApiException e)
+        {
+            _saveError = e;
+        }
+        _busy = false;
+    }
+}

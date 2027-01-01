@@ -1,0 +1,132 @@
+@page "/u/{Handle}"
+@inject ApiClient Api
+
+<PageTitle>@(_shelf is null ? "Shelf" : $"{_shelf.Handle}'s shelf") · BookMapper</PageTitle>
+
+@if (_shelf is null)
+{
+    @if (_errors.Count > 0)
+    {
+        <ErrorList Errors="_errors" />
+    }
+    else if (_missing)
+    {
+        <section class="empty">
+            <h1>Shelf not found</h1>
+            <p>There's no public shelf called “@Handle”. It may be private, or the link may be mistyped.</p>
+            <a class="button" href="">About BookMapper</a>
+        </section>
+    }
+    else
+    {
+        <p class="status">Loading shelf…</p>
+    }
+}
+else
+{
+    <div class="page-header">
+        <div>
+            <h1>@_shelf.Handle's shelf</h1>
+            <p class="muted">@(_shelf.Books.Count == 1 ? "1 book" : $"{_shelf.Books.Count:N0} books")</p>
+        </div>
+    </div>
+
+    @if (_shelf.Books.Count == 0)
+    {
+        <section class="empty"><p>This shelf is empty for now.</p></section>
+    }
+    else
+    {
+        <div class="toolbar">
+            <input class="search" type="search" placeholder="Search this shelf" aria-label="Search this shelf"
+                   @bind="_query" @bind:event="oninput" />
+        </div>
+        <div class="book-grid">
+            @foreach (var book in Filtered)
+            {
+                <BookCard Title="@book.Title" Authors="book.Authors" CoverUrl="@book.CoverUrl" Year="@Year(book)"
+                          OnClick="() => _open = book" />
+            }
+        </div>
+    }
+
+    <section class="cta">
+        <p>Catalog your own books: scan them with your iPhone and share a shelf like this one.</p>
+        <a class="button subtle" href="register">Start your own shelf</a>
+    </section>
+}
+
+@if (_open is not null)
+{
+    <div class="dialog-backdrop" @onclick="() => _open = null">
+        <div class="dialog" role="dialog" aria-modal="true" aria-label="@_open.Title" @onclick:stopPropagation>
+            <button class="dialog-close" type="button" aria-label="Close" @onclick="() => _open = null">✕</button>
+            <div class="dialog-body">
+                <BookCover Url="@_open.CoverUrl" Title="@_open.Title" Class="large" />
+                <div>
+                    <h2>@_open.Title</h2>
+                    @if (_open.Subtitle.Length > 0)
+                    {
+                        <p class="subtitle">@_open.Subtitle</p>
+                    }
+                    @if (_open.Authors.Count > 0)
+                    {
+                        <p>by @string.Join(", ", _open.Authors)</p>
+                    }
+                    <p class="faint small">
+                        @string.Join(" · ", new[] { _open.Publisher, Year(_open), _open.PageCount is { } p ? $"{p} pages" : "", _open.Isbn13.Length > 0 ? $"ISBN {_open.Isbn13}" : "" }.Where(s => s.Length > 0))
+                    </p>
+                    @if (_open.Summary.Length > 0)
+                    {
+                        <p class="summary">@_open.Summary</p>
+                    }
+                    @if (_open.Subjects.Count > 0)
+                    {
+                        <p class="tags">
+                            @foreach (var subject in _open.Subjects)
+                            {
+                                <span class="tag">@subject</span>
+                            }
+                        </p>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public string Handle { get; set; } = "";
+
+    private ShelfDto? _shelf;
+    private bool _missing;
+    private IReadOnlyList<string> _errors = [];
+    private string _query = "";
+    private ShelfBookDto? _open;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _shelf = null;
+        _missing = false;
+        _errors = [];
+        try
+        {
+            _shelf = await Api.GetShelfAsync(Handle);
+            _missing = _shelf is null;
+        }
+        catch (ApiException e)
+        {
+            _errors = e.Messages;
+        }
+    }
+
+    private IEnumerable<ShelfBookDto> Filtered =>
+        _query.Trim() is { Length: > 0 } q
+            ? _shelf!.Books.Where(b => b.Title.Contains(q, StringComparison.CurrentCultureIgnoreCase)
+                || b.Subtitle.Contains(q, StringComparison.CurrentCultureIgnoreCase)
+                || b.Authors.Any(a => a.Contains(q, StringComparison.CurrentCultureIgnoreCase)))
+            : _shelf!.Books;
+
+    private static string Year(ShelfBookDto book) =>
+        System.Text.RegularExpressions.Regex.Match(book.PublishedDate, @"\d{4}") is { Success: true } m ? m.Value : book.PublishedDate;
+}

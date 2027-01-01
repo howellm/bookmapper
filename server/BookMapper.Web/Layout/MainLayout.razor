@@ -1,0 +1,42 @@
+@inherits LayoutComponentBase
+@inject AuthService Auth
+@inject NavigationManager Navigation
+
+<header class="topbar">
+    <nav class="topbar-inner">
+        <a class="brand" href="">
+            <span class="brand-mark" aria-hidden="true">▥</span> BookMapper
+        </a>
+        <AuthorizeView>
+            <Authorized>
+                <NavLink class="nav-link" href="library" Match="NavLinkMatch.All">Library</NavLink>
+                <NavLink class="nav-link" href="library/add">Add books</NavLink>
+                <NavLink class="nav-link" href="settings">Settings</NavLink>
+                <span class="nav-spacer"></span>
+                <span class="nav-email">@context.User.Identity?.Name</span>
+                <button class="button subtle small" @onclick="SignOut">Sign out</button>
+            </Authorized>
+            <NotAuthorized>
+                <span class="nav-spacer"></span>
+                <NavLink class="nav-link" href="login">Sign in</NavLink>
+                <a class="button small" href="register">Create account</a>
+            </NotAuthorized>
+        </AuthorizeView>
+    </nav>
+</header>
+
+<main class="page">
+    @Body
+</main>
+
+<footer class="footer">
+    BookMapper · scan books on iPhone, manage them anywhere · built with Blazor WebAssembly and ASP.NET Core
+</footer>
+
+@code {
+    private async Task SignOut()
+    {
+        await Auth.LogoutAsync();
+        Navigation.NavigateTo("");
+    }
+}

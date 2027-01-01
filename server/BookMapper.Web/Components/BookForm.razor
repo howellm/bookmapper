@@ -1,0 +1,172 @@
+@* Review or edit a book before saving. Mirrors the iOS BookEditView: comma-separated lists,
+   and an ISBN that fails its checksum is kept as typed, with a warning. *@
+
+<form class="book-form" @onsubmit="SubmitAsync" novalidate>
+    <div class="book-form-cover">
+        <BookCover Url="@(string.IsNullOrWhiteSpace(_coverUrl) ? null : _coverUrl)" Title="@(_title.Length > 0 ? _title : "Untitled")" Class="large" />
+        @if (!string.IsNullOrEmpty(Initial.Source))
+        {
+            <p class="faint small">From @Initial.Source</p>
+        }
+    </div>
+
+    <div class="book-form-fields">
+        <ErrorList Errors="_formErrors" />
+
+        <label class="field">
+            <span>Title</span>
+            <input @bind="_title" @bind:event="oninput" required maxlength="500" autofocus />
+            <FieldError Errors="_fieldErrors" Field="Title" />
+        </label>
+        <label class="field">
+            <span>Subtitle</span>
+            <input @bind="_subtitle" maxlength="500" />
+        </label>
+        <label class="field">
+            <span>Authors <small>comma separated</small></span>
+            <input @bind="_authors" />
+            <FieldError Errors="_fieldErrors" Field="Authors" />
+        </label>
+
+        <div class="field-row">
+            <label class="field">
+                <span>ISBN</span>
+                <input @bind="_isbn" @bind:event="oninput" inputmode="numeric" autocomplete="off" />
+                @if (IsbnLooksInvalid)
+                {
+                    <span class="field-hint warn">This doesn't look like a valid ISBN. It will be saved as typed.</span>
+                }
+            </label>
+            <label class="field">
+                <span>Pages</span>
+                <input @bind="_pages" inputmode="numeric" />
+                <FieldError Errors="_fieldErrors" Field="PageCount" />
+            </label>
+        </div>
+        <div class="field-row">
+            <label class="field">
+                <span>Publisher</span>
+                <input @bind="_publisher" maxlength="200" />
+            </label>
+            <label class="field">
+                <span>Published</span>
+                <input @bind="_published" maxlength="50" placeholder="e.g. 2021 or October 1, 1988" />
+            </label>
+        </div>
+
+        <label class="field">
+            <span>Subjects <small>comma separated</small></span>
+            <input @bind="_subjects" />
+            <FieldError Errors="_fieldErrors" Field="Subjects" />
+        </label>
+        <label class="field">
+            <span>Cover image URL</span>
+            <input @bind="_coverUrl" @bind:event="oninput" type="url" placeholder="https://…" />
+            <FieldError Errors="_fieldErrors" Field="CoverUrl" />
+        </label>
+        <label class="field">
+            <span>Summary</span>
+            <textarea @bind="_summary" rows="4" maxlength="10000"></textarea>
+        </label>
+        <label class="field">
+            <span>Notes <small>private, never shown on your public shelf</small></span>
+            <textarea @bind="_notes" rows="3" maxlength="5000" placeholder="Condition, location, who borrowed it…"></textarea>
+            <FieldError Errors="_fieldErrors" Field="Notes" />
+        </label>
+
+        <div class="actions">
+            <button class="button" type="submit" disabled="@(Busy || _title.Trim().Length == 0)">
+                @(Busy ? "Saving…" : SaveLabel)
+            </button>
+            @ChildContent
+        </div>
+    </div>
+</form>
+
+@code {
+    /// <summary>The book to start from. The form resets whenever a different instance is passed.</summary>
+    [Parameter, EditorRequired] public BookFields Initial { get; set; } = new();
+    [Parameter, EditorRequired] public EventCallback<BookFields> OnSave { get; set; }
+    [Parameter] public string SaveLabel { get; set; } = "Save";
+    [Parameter] public bool Busy { get; set; }
+    /// <summary>Errors from the server after a save, shown beside their fields.</summary>
+    [Parameter] public ApiException? SaveError { get; set; }
+    /// <summary>Extra buttons beside Save, such as Cancel or Delete.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private BookFields? _loaded;
+    private string _title = "", _subtitle = "", _authors = "", _isbn = "", _pages = "", _publisher = "",
+        _published = "", _subjects = "", _coverUrl = "", _summary = "", _notes = "";
+    private IReadOnlyDictionary<string, string[]> _fieldErrors = new Dictionary<string, string[]>();
+    private IReadOnlyList<string> _formErrors = [];
+
+    private bool IsbnLooksInvalid => _isbn.Trim().Length > 0 && Isbn.Normalize(_isbn) is null;
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(Initial, _loaded))
+        {
+            _loaded = Initial;
+            _title = Initial.Title;
+            _subtitle = Initial.Subtitle;
+            _authors = string.Join(", ", Initial.Authors);
+            _isbn = Initial.Isbn13.Length > 0 ? Initial.Isbn13 : Initial.Isbn10;
+            _pages = Initial.PageCount?.ToString() ?? "";
+            _publisher = Initial.Publisher;
+            _published = Initial.PublishedDate;
+            _subjects = string.Join(", ", Initial.Subjects);
+            _coverUrl = Initial.CoverUrl ?? "";
+            _summary = Initial.Summary;
+            _notes = Initial.Notes;
+            _fieldErrors = new Dictionary<string, string[]>();
+            _formErrors = [];
+        }
+        if (SaveError is not null)
+        {
+            _fieldErrors = SaveError.FieldErrors;
+            _formErrors = SaveError.FieldErrors.Count > 0 ? [] : SaveError.Messages;
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        var book = new BookFields
+        {
+            Title = _title.Trim(),
+            Subtitle = _subtitle.Trim(),
+            Authors = SplitList(_authors),
+            Publisher = _publisher.Trim(),
+            PublishedDate = _published.Trim(),
+            CoverUrl = string.IsNullOrWhiteSpace(_coverUrl) ? null : _coverUrl.Trim(),
+            Subjects = SplitList(_subjects),
+            Summary = _summary.Trim(),
+            Notes = _notes.Trim(),
+            Source = Initial.Source.Length > 0 ? Initial.Source : "Manual",
+        };
+
+        if (Isbn.Normalize(_isbn) is { } isbn13)
+        {
+            book.Isbn13 = isbn13;
+            book.Isbn10 = Isbn.Isbn10FromIsbn13(isbn13) ?? "";
+        }
+        else
+        {
+            book.Isbn13 = _isbn.Trim();
+        }
+
+        var errors = new Dictionary<string, string[]>();
+        if (_pages.Trim().Length > 0)
+        {
+            if (int.TryParse(_pages.Trim(), out var pages)) book.PageCount = pages;
+            else errors[nameof(BookFields.PageCount)] = ["Pages must be a whole number."];
+        }
+        foreach (var (field, messages) in BookRules.Validate(book)) errors.TryAdd(field, messages);
+
+        _fieldErrors = errors;
+        _formErrors = [];
+        if (errors.Count == 0) await OnSave.InvokeAsync(book);
+    }
+
+    private static List<string> SplitList(string text) =>
+        text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
+}

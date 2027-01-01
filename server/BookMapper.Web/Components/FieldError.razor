@@ -1,0 +1,9 @@
+@if (Errors.TryGetValue(Field, out var messages))
+{
+    <span class="field-hint error">@string.Join(" ", messages)</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyDictionary<string, string[]> Errors { get; set; } = new Dictionary<string, string[]>();
+    [Parameter, EditorRequired] public string Field { get; set; } = "";
+}

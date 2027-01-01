@@ -1,0 +1,102 @@
+@page "/library/{Id:guid}"
+@attribute [Authorize]
+@inject ApiClient Api
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>@(_book?.Title ?? "Book") · BookMapper</PageTitle>
+
+<p class="breadcrumb"><a href="library">← Library</a></p>
+
+@if (_book is null)
+{
+    @if (_loadErrors.Count > 0)
+    {
+        <ErrorList Errors="_loadErrors" />
+    }
+    else if (_missing)
+    {
+        <section class="empty">
+            <h1>Book not found</h1>
+            <p>It may have been deleted on another device.</p>
+            <a class="button" href="library">Back to library</a>
+        </section>
+    }
+    else
+    {
+        <p class="status">Loading…</p>
+    }
+}
+else
+{
+    <div class="page-header">
+        <div>
+            <h1>@_book.Title</h1>
+            <p class="muted">Added @_book.DateAdded.ToLocalTime().ToString("MMMM d, yyyy")</p>
+        </div>
+    </div>
+
+    @if (_saved)
+    {
+        <div class="alert success" role="status">Saved.</div>
+    }
+
+    <BookForm Initial="_book" OnSave="SaveAsync" Busy="_busy" SaveError="_saveError" SaveLabel="Save changes">
+        <button class="button danger subtle" type="button" @onclick="DeleteAsync" disabled="@_busy">Delete book</button>
+    </BookForm>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private BookDto? _book;
+    private bool _missing, _busy, _saved;
+    private IReadOnlyList<string> _loadErrors = [];
+    private ApiException? _saveError;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            _book = await Api.GetBookAsync(Id);
+            _missing = _book is null;
+        }
+        catch (ApiException e)
+        {
+            _loadErrors = e.Messages;
+        }
+    }
+
+    private async Task SaveAsync(BookFields fields)
+    {
+        _busy = true;
+        _saved = false;
+        _saveError = null;
+        try
+        {
+            _book = await Api.SaveBookAsync(Id, fields);
+            _saved = true;
+        }
+        catch (ApiException e)
+        {
+            _saveError = e;
+        }
+        _busy = false;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Delete “{_book!.Title}” from your library? This removes it from your phone too.")) return;
+        _busy = true;
+        try
+        {
+            await Api.DeleteBookAsync(Id);
+            Navigation.NavigateTo("library");
+        }
+        catch (ApiException e)
+        {
+            _saveError = e;
+            _busy = false;
+        }
+    }
+}

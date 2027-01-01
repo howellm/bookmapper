@@ -1,0 +1,57 @@
+@page "/"
+@inject NavigationManager Navigation
+@inject IConfiguration Config
+
+<PageTitle>BookMapper · your bookshelf, everywhere</PageTitle>
+
+<section class="hero">
+    <div class="hero-text">
+        <h1>Your bookshelf, everywhere.</h1>
+        <p class="lead">
+            Scan the barcode on a book with your iPhone and BookMapper fills in the title, author, cover and more.
+            Your library syncs here, where you can search it, tidy it up, and share it with anyone.
+        </p>
+        <div class="actions">
+            <a class="button large" href="register">Create a free account</a>
+            @if (!string.IsNullOrEmpty(DemoShelf))
+            {
+                <a class="button subtle large" href="u/@DemoShelf">See a sample shelf</a>
+            }
+        </div>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+        @foreach (var (hue, height) in Spines)
+        {
+            <span class="spine" style="--hue: @hue; --h: @height%"></span>
+        }
+    </div>
+</section>
+
+<section class="features">
+    <article>
+        <h2>Scan</h2>
+        <p>Point your phone at the barcode on a book. BookMapper checks Open Library and Google Books at once and merges what they know.</p>
+    </article>
+    <article>
+        <h2>Sync</h2>
+        <p>Works offline on your phone and syncs when you're back online. Edit on either device and the newest change wins.</p>
+    </article>
+    <article>
+        <h2>Share</h2>
+        <p>Pick a handle and get a public shelf page to send to friends or your book club. Your private notes stay private.</p>
+    </article>
+</section>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private string? DemoShelf => Config["DemoShelfHandle"];
+
+    private static readonly (int Hue, int Height)[] Spines =
+        [(12, 86), (205, 72), (150, 94), (40, 80), (330, 68), (190, 90), (25, 76), (270, 84), (100, 70), (0, 92)];
+
+    protected override async Task OnInitializedAsync()
+    {
+        if ((await AuthState).User.Identity?.IsAuthenticated == true) Navigation.NavigateTo("library", replace: true);
+    }
+}
