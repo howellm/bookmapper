@@ -1,0 +1,27 @@
+# Render Blueprint for the BookMapper API (render.com → New → Blueprint, pick this repo).
+# The free plan sleeps after 15 minutes without traffic; the first request then takes about a minute.
+services:
+  - type: web
+    name: bookmapper-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    healthCheckPath: /health
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - server/BookMapper.Api/**
+        - server/BookMapper.Shared/**
+        - server/Dockerfile
+    envVars:
+      # Neon → your project → Connect → "Direct connection" string (not the pooled one,
+      # since migrations run at startup). Either the postgresql:// URL or keyword form works.
+      - key: ConnectionStrings__Default
+        sync: false
+      # The web app's origin: https://<github-user>.github.io (no path, no trailing slash).
+      - key: Cors__AllowedOrigins__0
+        sync: false
+      # Optional: a Google Books API key, for summaries when the shared keyless quota is used up.
+      - key: Lookup__GoogleBooksApiKey
+        sync: false

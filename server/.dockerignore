@@ -1,0 +1,5 @@
+**/bin/
+**/obj/
+BookMapper.Api.Tests/
+BookMapper.Web/
+global.json

@@ -1,0 +1,77 @@
+name: Deploy web app
+
+# Publishes the Blazor app to GitHub Pages at https://<owner>.github.io/<repo>/.
+# One-time setup in the repo's Settings:
+#   Pages → Build and deployment → Source: GitHub Actions
+#   Secrets and variables → Actions → Variables:
+#     API_BASE_URL       the API's address, e.g. https://bookmapper-api.onrender.com/
+#     DEMO_SHELF_HANDLE  optional: a public shelf handle for the landing page's "See a sample shelf" button
+on:
+  push:
+    branches: [main]
+    paths: ["server/BookMapper.Web/**", "server/BookMapper.Shared/**", ".github/workflows/deploy-web.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: server/global.json
+
+      # Written before publishing: Blazor only loads settings files listed in its build manifest.
+      - name: Point the app at the deployed API
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          DEMO_SHELF_HANDLE: ${{ vars.DEMO_SHELF_HANDLE }}
+        run: |
+          if [ -z "$API_BASE_URL" ]; then echo "::error::Set the API_BASE_URL repository variable."; exit 1; fi
+          case "$API_BASE_URL" in */) ;; *) API_BASE_URL="$API_BASE_URL/" ;; esac
+          printf '{\n  "ApiBaseUrl": "%s",\n  "DemoShelfHandle": "%s"\n}\n' "$API_BASE_URL" "$DEMO_SHELF_HANDLE" > server/BookMapper.Web/wwwroot/appsettings.Production.json
+          cat server/BookMapper.Web/wwwroot/appsettings.Production.json
+
+      # GitHub Pages doesn't serve precompressed files, so skip making them.
+      - name: Publish
+        run: dotnet publish server/BookMapper.Web/BookMapper.Web.csproj --configuration Release --output publish -p:CompressionEnabled=false
+
+      - name: Adapt for GitHub Pages
+        env:
+          REPO: ${{ github.event.repository.name }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          cd publish/wwwroot
+          # A project site lives under /<repo>/; a <owner>.github.io repo lives at the root.
+          repo_lower=$(echo "$REPO" | tr '[:upper:]' '[:lower:]'); owner_lower=$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')
+          if [ "$repo_lower" = "$owner_lower.github.io" ]; then base="/"; else base="/$REPO/"; fi
+          sed -i "s|<base href=\"/\" />|<base href=\"$base\" />|" index.html
+          grep -q "<base href=\"$base\" />" index.html || { echo "::error::Couldn't set the base href."; exit 1; }
+          # Pages has no rewrite rules: deep links like /u/someone get 404.html, which boots the app,
+          # and Blazor's router then shows the right page.
+          cp index.html 404.html
+          # Keep Jekyll from hiding the _framework folder.
+          touch .nojekyll
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: publish/wwwroot
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
