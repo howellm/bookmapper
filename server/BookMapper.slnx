@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="BookMapper.Api.Tests/BookMapper.Api.Tests.csproj" />
+  <Project Path="BookMapper.Api/BookMapper.Api.csproj" />
+  <Project Path="BookMapper.Shared/BookMapper.Shared.csproj" />
+  <Project Path="BookMapper.Web/BookMapper.Web.csproj" />
+</Solution>
