@@ -39,10 +39,22 @@ final class AccountStore {
         }
     }
 
-    func register(email: String, password: String) async throws {
+    func register(email: String, password: String, inviteCode: String) async throws {
         guard let api else { return }
         let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
-        try await api.register(email: email, password: password)
+        do {
+            try await api.register(email: email, password: password,
+                                   inviteCode: inviteCode.trimmingCharacters(in: .whitespacesAndNewlines))
+        } catch APIError.alreadyRegistered(let messages) {
+            // A dropped first attempt may have created the account before the retry arrived. If the password
+            // works, the account is this person's either way, so sign them in instead of reporting a clash.
+            do {
+                try await signIn(email: email, password: password)
+                return
+            } catch {
+                throw APIError.rejected(messages)
+            }
+        }
         try await signIn(email: email, password: password)
     }
 

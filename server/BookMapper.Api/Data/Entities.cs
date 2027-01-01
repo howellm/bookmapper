@@ -17,6 +17,9 @@ public sealed class AppUser : IdentityUser
     public long SyncVersion { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>Kept by a purge: the demo account and any others flagged as real. See Admin/AccountCommands.</summary>
+    public bool KeepOnPurge { get; set; }
 }
 
 public sealed class Book

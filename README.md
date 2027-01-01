@@ -9,6 +9,16 @@ Catalog your books by scanning their barcodes on iPhone, then manage and share t
 | Web app | Blazor WebAssembly (.NET 10) | GitHub Pages |
 | Database | PostgreSQL | Neon |
 
+## Try it
+The live demo is at [howellm.github.io/bookmapper](https://howellm.github.io/bookmapper/). New accounts need an
+invite code, which keeps bots out. To make your own test account, use this code:
+
+> the app's name exactly as written in this page's title, then an underscore, then the word *Demo*
+> with a capital D, with no spaces.
+
+The code is case-sensitive. (It lives under `Registration` in
+`server/BookMapper.Api/appsettings.json`.)
+
 ## Features
 - **Scan**: VisionKit live barcode scanner (EAN-13 / ISBN). Scan → confirm → next book. Tap the keyboard icon to type an ISBN instead.
 - **Lookup**: Open Library and Google Books are queried in parallel and merged. Neither needs a key.
@@ -69,6 +79,29 @@ Everything below runs on free tiers.
    optionally, `DEMO_SHELF_HANDLE`. Then run the **Deploy web app** workflow. The site is at
    `https://<github-user>.github.io/bookmapper/`.
 4. **iOS app.** Set `BOOKMAPPER_API_URL` and `BOOKMAPPER_WEB_URL` in the target's Release build settings.
+
+## Limits and housekeeping
+The demo runs on free tiers, so the API keeps abuse from filling them:
+- Sign-up needs the invite code and allows 10 attempts per IP address per day. Sign-in allows 20 attempts a
+  minute per IP address, and an account locks for 5 minutes after 5 wrong passwords.
+- A library holds up to 500 books.
+- Once the database reaches 800 MB (`Storage:MaxDatabaseMegabytes`), new books, edits and new accounts are
+  refused. Deleting still works. Neon's free plan stops all writes at 1 GB.
+
+To clear out accounts, run these on your own computer against the live database (Render's free plan has no
+shell). Use Neon's direct connection string:
+
+```sh
+cd server
+export ConnectionStrings__Default='<Neon direct connection string>'
+dotnet run --project BookMapper.Api -- accounts list             # every account, its books, and whether it's kept
+dotnet run --project BookMapper.Api -- accounts keep <email>     # flag an account to survive purges
+dotnet run --project BookMapper.Api -- accounts unkeep <email>
+dotnet run --project BookMapper.Api -- accounts purge            # preview: lists what would be deleted
+dotnet run --project BookMapper.Api -- accounts purge --yes      # delete every account that isn't kept
+```
+
+A purge refuses to run until at least one account is kept, so flag the demo account first.
 
 ## Data sources
 | Source | Endpoint | Notes |

@@ -62,13 +62,18 @@ public sealed class AuthService(HttpClient http, IJSRuntime js) : Authentication
     }
 
     /// <summary>Creates the account, then signs in with it.</summary>
-    public async Task<AuthResult> RegisterAsync(string email, string password)
+    public async Task<AuthResult> RegisterAsync(string email, string password, string inviteCode)
     {
         email = email.Trim();
         HttpResponseMessage response;
         try
         {
-            response = await http.PostAsJsonAsync("api/auth/register", new { email, password });
+            using var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/register")
+            {
+                Content = JsonContent.Create(new { email, password }),
+            };
+            request.Headers.Add("X-Invite-Code", inviteCode.Trim());
+            response = await http.SendAsync(request);
         }
         catch (HttpRequestException)
         {
@@ -77,9 +82,9 @@ public sealed class AuthService(HttpClient http, IJSRuntime js) : Authentication
 
         if (!response.IsSuccessStatusCode)
         {
-            if (response.StatusCode == HttpStatusCode.TooManyRequests)
-                return AuthResult.Fail("Too many attempts. Wait a minute and try again.");
             var problem = await ApiProblem.ReadAsync(response);
+            if (response.StatusCode == HttpStatusCode.TooManyRequests && problem.Errors.Count == 0)
+                return AuthResult.Fail("Too many attempts. Wait a minute and try again.");
             // Identity reports a taken email twice, once as a username and once as an email.
             var messages = problem.Errors
                 .Where(e => e.Key != "DuplicateUserName")

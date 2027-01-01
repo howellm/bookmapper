@@ -44,14 +44,18 @@ private struct SignInForm: View {
     @State private var mode: Mode = .signIn
     @State private var email = ""
     @State private var password = ""
+    @State private var inviteCode = ""
     @State private var busy = false
     @State private var error: String?
     @FocusState private var focused: Field?
 
-    enum Field { case email, password }
+    enum Field { case email, password, inviteCode }
 
     private var canSubmit: Bool {
-        !busy && email.contains("@") && password.count >= (mode == .register ? 8 : 1)
+        guard !busy, email.contains("@") else { return false }
+        return mode == .register
+            ? password.count >= 8 && !inviteCode.trimmingCharacters(in: .whitespaces).isEmpty
+            : !password.isEmpty
     }
 
     var body: some View {
@@ -94,11 +98,21 @@ private struct SignInForm: View {
                 SecureField("Password", text: $password)
                     .textContentType(mode == .register ? .newPassword : .password)
                     .focused($focused, equals: .password)
-                    .submitLabel(.go)
-                    .onSubmit { if canSubmit { submit() } }
+                    .submitLabel(mode == .register ? .next : .go)
+                    .onSubmit {
+                        if mode == .register { focused = .inviteCode } else if canSubmit { submit() }
+                    }
+                if mode == .register {
+                    TextField("Invite Code", text: $inviteCode)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .focused($focused, equals: .inviteCode)
+                        .submitLabel(.go)
+                        .onSubmit { if canSubmit { submit() } }
+                }
             } footer: {
                 if mode == .register {
-                    Text("At least 8 characters, with a number and a lowercase letter. Your books on this iPhone will be uploaded to the new account.")
+                    Text("Passwords need at least 8 characters, with a number and a lowercase letter. BookMapper is a demo, so new accounts need an invite code. Your books on this iPhone will be uploaded to the new account.")
                 }
             }
 
@@ -131,7 +145,7 @@ private struct SignInForm: View {
             do {
                 switch mode {
                 case .signIn: try await account.signIn(email: email, password: password)
-                case .register: try await account.register(email: email, password: password)
+                case .register: try await account.register(email: email, password: password, inviteCode: inviteCode)
                 }
                 password = ""
                 await sync.syncNow()

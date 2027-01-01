@@ -6,7 +6,7 @@
 
 <section class="auth-card">
     <h1>Create an account</h1>
-    <p class="muted">Free. One account for the web and the iPhone app.</p>
+    <p class="muted">One account for the web and the iPhone app. BookMapper is a demo, so new accounts need an invite code. Want to try it? The project's <a href="https://github.com/howellm/bookmapper#try-it" target="_blank" rel="noopener">README</a> explains how to find the code.</p>
     <ErrorList Errors="_errors" />
     <form @onsubmit="SubmitAsync">
         <label class="field">
@@ -17,6 +17,10 @@
             <span>Password <small>at least 8 characters, with a number and a lowercase letter</small></span>
             <input type="password" @bind="_password" autocomplete="new-password" required minlength="8" />
         </label>
+        <label class="field">
+            <span>Invite code</span>
+            <input type="text" @bind="_inviteCode" autocomplete="off" autocapitalize="none" spellcheck="false" required />
+        </label>
         <button class="button wide" type="submit" disabled="@_busy">@(_busy ? "Creating account…" : "Create account")</button>
     </form>
     <p class="muted center">Already have one? <a href="login@(ReturnQuery)">Sign in</a></p>
@@ -25,7 +29,7 @@
 @code {
     [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
 
-    private string _email = "", _password = "";
+    private string _email = "", _password = "", _inviteCode = "";
     private bool _busy;
     private IReadOnlyList<string> _errors = [];
 
@@ -34,7 +38,7 @@
     private async Task SubmitAsync()
     {
         _busy = true;
-        var result = await Auth.RegisterAsync(_email, _password);
+        var result = await Auth.RegisterAsync(_email, _password, _inviteCode);
         _busy = false;
         if (!result.Succeeded)
         {

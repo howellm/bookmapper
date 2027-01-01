@@ -1,4 +1,5 @@
 using BookMapper.Api.Data;
+using BookMapper.Api.Storage;
 using BookMapper.Shared;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,7 +11,7 @@ public sealed class LibraryLimitException() : Exception($"A library can hold up 
 /// Every write to a person's books goes through here, so each one gets a fresh sync version and
 /// concurrent writes for the same person are retried instead of clashing.
 /// </summary>
-public sealed class LibraryService(AppDbContext db, TimeProvider clock)
+public sealed class LibraryService(AppDbContext db, TimeProvider clock, StorageGuard storage)
 {
     /// <summary>How far ahead of the server's clock an edit may claim to be. Stops a device with a wrong
     /// clock from making its edits win forever.</summary>
@@ -33,8 +34,10 @@ public sealed class LibraryService(AppDbContext db, TimeProvider clock)
     }
 
     /// <summary>Creates or replaces a book, stamped with the server's time (used by the web app).</summary>
-    public Task<(BookDto Book, bool Created)> UpsertAsync(string userId, Guid id, BookFields fields, CancellationToken ct) =>
-        WithRetryAsync(async () =>
+    public async Task<(BookDto Book, bool Created)> UpsertAsync(string userId, Guid id, BookFields fields, CancellationToken ct)
+    {
+        await storage.EnsureRoomAsync(ct);
+        return await WithRetryAsync(async () =>
         {
             var user = await db.Users.SingleAsync(u => u.Id == userId, ct);
             var book = await db.Books.SingleOrDefaultAsync(b => b.UserId == userId && b.Id == id, ct);
@@ -53,6 +56,7 @@ public sealed class LibraryService(AppDbContext db, TimeProvider clock)
             await db.SaveChangesAsync(ct);
             return (book.ToDto(), created);
         });
+    }
 
     /// <summary>Marks a book deleted. Returns false when there was no such book.</summary>
     public Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct) =>
@@ -73,8 +77,11 @@ public sealed class LibraryService(AppDbContext db, TimeProvider clock)
     /// Applies a device's changes (the newest edit of each book wins) and returns everything that changed
     /// since the device's cursor, including books it just sent, so it can adopt the winning copy.
     /// </summary>
-    public Task<SyncResponse> SyncAsync(string userId, SyncRequest request, CancellationToken ct) =>
-        WithRetryAsync(async () =>
+    public async Task<SyncResponse> SyncAsync(string userId, SyncRequest request, CancellationToken ct)
+    {
+        // Deletions free space, so they're always accepted.
+        if (request.Changes.Any(c => !c.IsDeleted)) await storage.EnsureRoomAsync(ct);
+        return await WithRetryAsync(async () =>
         {
             var user = await db.Users.SingleAsync(u => u.Id == userId, ct);
             var now = clock.GetUtcNow().UtcDateTime;
@@ -119,6 +126,7 @@ public sealed class LibraryService(AppDbContext db, TimeProvider clock)
 
             return new SyncResponse { Cursor = user.SyncVersion, Changes = changed.ConvertAll(b => b.ToDto()) };
         });
+    }
 
     private async Task EnsureRoomAsync(string userId, int adding, CancellationToken ct)
     {

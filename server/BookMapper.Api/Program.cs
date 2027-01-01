@@ -1,7 +1,9 @@
+using BookMapper.Api.Admin;
 using BookMapper.Api.Data;
 using BookMapper.Api.Endpoints;
 using BookMapper.Api.Library;
 using BookMapper.Api.Lookup;
+using BookMapper.Api.Storage;
 using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics;
@@ -51,6 +53,8 @@ builder.Services.AddOpenApi();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<LibraryService>();
+builder.Services.AddScoped<IStorageMeter, PostgresStorageMeter>();
+builder.Services.AddScoped<StorageGuard>();
 builder.Services.Configure<LookupOptions>(config.GetSection("Lookup"));
 builder.Services.AddHttpClient<BookLookupService>(http =>
 {
@@ -77,6 +81,7 @@ app.UseExceptionHandler(errors => errors.Run(async context =>
     {
         LibraryLimitException e => (StatusCodes.Status422UnprocessableEntity, e.Message),
         LookupUnavailableException e => (StatusCodes.Status503ServiceUnavailable, e.Message),
+        StorageFullException e => (StatusCodes.Status507InsufficientStorage, e.Message),
         _ => (StatusCodes.Status500InternalServerError, "Something went wrong."),
     };
     context.Response.StatusCode = status;
@@ -86,6 +91,7 @@ app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
+app.UseMiddleware<RegistrationGate>();
 
 app.MapOpenApi();
 app.MapBookMapperApi();
@@ -96,6 +102,14 @@ if (config.GetValue("Database:MigrateOnStartup", true))
     await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
 }
 
-app.Run();
+// "accounts ..." runs a housekeeping command instead of the server. See Admin/AccountCommands.
+if (args is [AccountCommands.Name, .. var commandArgs])
+{
+    using var scope = app.Services.CreateScope();
+    return await AccountCommands.RunAsync(commandArgs, scope.ServiceProvider.GetRequiredService<AppDbContext>(), Console.Out);
+}
+
+await app.RunAsync();
+return 0;
 
 public partial class Program;

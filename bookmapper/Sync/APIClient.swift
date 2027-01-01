@@ -7,6 +7,8 @@ enum APIError: LocalizedError, Equatable {
     case unauthorized
     /// The server refused the request, with messages ready to show.
     case rejected([String])
+    /// Registration found an account with this email already, with the server's messages ready to show.
+    case alreadyRegistered([String])
 
     var errorDescription: String? {
         switch self {
@@ -14,7 +16,7 @@ enum APIError: LocalizedError, Equatable {
             "Couldn't reach the BookMapper server. It may be waking up (the free hosting sleeps when idle), so try again in a moment."
         case .unauthorized:
             "Your session ended. Sign in again."
-        case .rejected(let messages):
+        case .rejected(let messages), .alreadyRegistered(let messages):
             messages.joined(separator: " ")
         }
     }
@@ -53,8 +55,10 @@ struct APIClient: Sendable {
         let expiresIn: Int
     }
 
-    func register(email: String, password: String) async throws {
-        try await sendIgnoringBody("POST", "api/auth/register", body: Credentials(email: email, password: password))
+    /// The server only accepts new accounts that send its invite code.
+    func register(email: String, password: String, inviteCode: String) async throws {
+        try await sendIgnoringBody("POST", "api/auth/register", body: Credentials(email: email, password: password),
+                                   headers: ["X-Invite-Code": inviteCode])
     }
 
     func login(email: String, password: String) async throws -> Tokens {
@@ -91,13 +95,15 @@ struct APIClient: Sendable {
         return try Self.decoder.decode(T.self, from: data)
     }
 
-    private func sendIgnoringBody(_ method: String, _ path: String, body: (some Encodable)? = nil as Empty?, token: String? = nil) async throws {
-        _ = try await perform(method, path, body: body, token: token)
+    private func sendIgnoringBody(_ method: String, _ path: String, body: (some Encodable)? = nil as Empty?, token: String? = nil,
+                                  headers: [String: String] = [:]) async throws {
+        _ = try await perform(method, path, body: body, token: token, headers: headers)
     }
 
     private struct Empty: Encodable {}
 
-    private func perform(_ method: String, _ path: String, body: (some Encodable)?, token: String?) async throws -> Data {
+    private func perform(_ method: String, _ path: String, body: (some Encodable)?, token: String?,
+                         headers: [String: String] = [:]) async throws -> Data {
         var request = URLRequest(url: baseURL.appending(path: path))
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -108,11 +114,14 @@ struct APIClient: Sendable {
         if let token {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
+        for (name, value) in headers {
+            request.setValue(value, forHTTPHeaderField: name)
+        }
 
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await Self.send(request, retryIfDropped: path != "api/auth/register")
+            (data, response) = try await Self.send(request)
         } catch {
             throw APIError.offline
         }
@@ -123,11 +132,16 @@ struct APIClient: Sendable {
             return data
         case 401:
             throw APIError.unauthorized
-        case 429:
-            throw APIError.rejected(["Too many attempts. Wait a minute and try again."])
         default:
             let problem = try? Self.decoder.decode(Problem.self, from: data)
-            let messages = problem?.errors?.values.flatMap { $0 } ?? []
+            // Identity reports a taken email twice, once as a username and once as an email.
+            let messages = problem?.errors?.filter { $0.key != "DuplicateUserName" }.values.flatMap { $0 } ?? []
+            if http.statusCode == 429 {
+                throw APIError.rejected(messages.isEmpty ? ["Too many attempts. Wait a minute and try again."] : messages)
+            }
+            if let codes = problem?.errors?.keys, codes.contains("DuplicateUserName") || codes.contains("DuplicateEmail") {
+                throw APIError.alreadyRegistered(messages)
+            }
             throw APIError.rejected(messages.isEmpty ? [problem?.title ?? "The server couldn't do that (error \(http.statusCode))."] : messages)
         }
     }
@@ -136,12 +150,12 @@ struct APIClient: Sendable {
     /// Some networks, and the iOS Simulator, drop QUIC connections right after the handshake
     /// (URLError.networkConnectionLost), and a retry on the same session takes QUIC again and fails the same way.
     /// So the retry goes through a brand-new ephemeral session: it has no Alt-Svc memory, so it connects over
-    /// TCP (HTTP/2). Everything except registration is safe to repeat: sync merges by newest edit, and the rest
-    /// don't change anything twice.
-    private static func send(_ request: URLRequest, retryIfDropped: Bool) async throws -> (Data, URLResponse) {
+    /// TCP (HTTP/2). Every request is safe to repeat: sync merges by newest edit, the rest don't change anything
+    /// twice, and AccountStore.register signs in if a retried registration finds the account already exists.
+    private static func send(_ request: URLRequest) async throws -> (Data, URLResponse) {
         do {
             return try await session.data(for: request)
-        } catch let error as URLError where error.code == .networkConnectionLost && retryIfDropped {
+        } catch let error as URLError where error.code == .networkConnectionLost {
             let config = URLSessionConfiguration.ephemeral
             config.timeoutIntervalForRequest = 60
             let fallback = URLSession(configuration: config)

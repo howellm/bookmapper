@@ -5,7 +5,8 @@ namespace BookMapper.Shared;
 /// <summary>Validation shared by the API (which enforces it) and the web app (which shows it in forms).</summary>
 public static partial class BookRules
 {
-    public const int MaxBooksPerUser = 5000;
+    /// <summary>Plenty for a demo, and small enough that a flood of accounts can't fill the free database.</summary>
+    public const int MaxBooksPerUser = 500;
     public const int MaxChangesPerSync = 500;
 
     /// <summary>Returns field name → messages, empty when valid. ISBNs are only length-checked, because the
