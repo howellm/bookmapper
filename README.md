@@ -10,8 +10,11 @@ Catalog your books by scanning their barcodes on iPhone, then manage and share t
 | Database | PostgreSQL | Neon |
 
 ## Try it
-The live demo is at [howellm.github.io/bookmapper](https://howellm.github.io/bookmapper/). New accounts need an
-invite code, which keeps bots out. To make your own test account, use this code:
+The live demo is at [howellm.github.io/bookmapper](https://howellm.github.io/bookmapper/). The quickest way in is
+**Try the demo**, which signs you in to a shared demo account with no sign-up. Everyone shares it, so its
+settings can't be changed and its library holds up to 250 books.
+
+New accounts need an invite code, which keeps bots out. To make your own test account, use this code:
 
 > the app's name exactly as written in this page's title, then an underscore, then the word *Demo*
 > with a capital D, with no spaces.
@@ -84,7 +87,7 @@ Everything below runs on free tiers.
 The demo runs on free tiers, so the API keeps abuse from filling them:
 - Sign-up needs the invite code and allows 10 attempts per IP address per day. Sign-in allows 20 attempts a
   minute per IP address, and an account locks for 5 minutes after 5 wrong passwords.
-- A library holds up to 500 books.
+- A library holds up to 500 books; the shared demo library holds 250.
 - Once the database reaches 800 MB (`Storage:MaxDatabaseMegabytes`), new books, edits and new accounts are
   refused. Deleting still works. Neon's free plan stops all writes at 1 GB.
 
@@ -101,7 +104,8 @@ dotnet run --project BookMapper.Api -- accounts purge            # preview: list
 dotnet run --project BookMapper.Api -- accounts purge --yes      # delete every account that isn't kept
 ```
 
-A purge refuses to run until at least one account is kept, so flag the demo account first.
+The demo account (`demo@bookmapper.example`, made by the API at startup, with no password) is always kept.
+A purge refuses to run until at least one account is kept.
 
 ## Data sources
 | Source | Endpoint | Notes |

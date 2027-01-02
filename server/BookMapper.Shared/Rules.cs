@@ -55,3 +55,13 @@ public static partial class HandleRules
     [GeneratedRegex("^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$")]
     private static partial Regex HandlePattern();
 }
+
+/// <summary>The shared account behind "Try the demo". It has no password: the API signs people in to it
+/// through POST /api/auth/demo, and it can't change its settings or be deleted.</summary>
+public static class DemoAccount
+{
+    public const string Email = "demo@bookmapper.example";
+
+    /// <summary>Lower than <see cref="BookRules.MaxBooksPerUser"/>, because everyone shares this library.</summary>
+    public const int MaxBooks = 250;
+}

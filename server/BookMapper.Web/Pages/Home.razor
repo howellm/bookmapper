@@ -12,7 +12,8 @@
             Your library syncs here, where you can search it, tidy it up, and share it with anyone.
         </p>
         <div class="actions">
-            <a class="button large" href="register">Create a free account</a>
+            <DemoButton Class="large" Label="Try the demo, no sign-up" />
+            <a class="button subtle large" href="register">Create an account</a>
             @if (!string.IsNullOrEmpty(DemoShelf))
             {
                 <a class="button subtle large" href="u/@DemoShelf">See a sample shelf</a>

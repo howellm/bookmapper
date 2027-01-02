@@ -90,6 +90,7 @@ app.UseExceptionHandler(errors => errors.Run(async context =>
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseDemoAccountGuard();
 app.UseRateLimiter();
 app.UseMiddleware<RegistrationGate>();
 
@@ -100,6 +101,8 @@ if (config.GetValue("Database:MigrateOnStartup", true))
 {
     using var scope = app.Services.CreateScope();
     await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+    // Made up front so nobody can register its email with a password of their own.
+    await DemoAccountEndpoints.EnsureExistsAsync(scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>());
 }
 
 // "accounts ..." runs a housekeeping command instead of the server. See Admin/AccountCommands.

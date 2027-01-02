@@ -1,4 +1,5 @@
 using System.Net;
+using BookMapper.Shared;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
@@ -58,6 +59,29 @@ public sealed class AuthService(HttpClient http, IJSRuntime js) : Authentication
 
         var tokens = await response.Content.ReadFromJsonAsync<TokenResponse>();
         await SaveAsync(new Session(email, tokens!.AccessToken, tokens.RefreshToken, DateTimeOffset.UtcNow.AddSeconds(tokens.ExpiresIn)));
+        return AuthResult.Ok;
+    }
+
+    /// <summary>Signs in to the shared demo account, which needs no password.</summary>
+    public async Task<AuthResult> DemoAsync()
+    {
+        HttpResponseMessage response;
+        try
+        {
+            response = await http.PostAsync("api/auth/demo", null);
+        }
+        catch (HttpRequestException)
+        {
+            return AuthResult.Fail(ApiClient.OfflineMessage);
+        }
+        if (!response.IsSuccessStatusCode)
+        {
+            return AuthResult.Fail(response.StatusCode == HttpStatusCode.TooManyRequests
+                ? "Too many attempts. Wait a minute and try again."
+                : (await ApiProblem.ReadAsync(response)).Title ?? "The demo isn't available right now. Try again in a moment.");
+        }
+        var tokens = await response.Content.ReadFromJsonAsync<TokenResponse>();
+        await SaveAsync(new Session(DemoAccount.Email, tokens!.AccessToken, tokens.RefreshToken, DateTimeOffset.UtcNow.AddSeconds(tokens.ExpiresIn)));
         return AuthResult.Ok;
     }
 

@@ -5,7 +5,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BookMapper.Api.Library;
 
-public sealed class LibraryLimitException() : Exception($"A library can hold up to {BookRules.MaxBooksPerUser:N0} books.");
+public sealed class LibraryLimitException(int limit, bool demo)
+    : Exception(demo
+        ? $"The shared demo library is full ({limit:N0} books). Delete some, or create your own account for up to {BookRules.MaxBooksPerUser:N0}."
+        : $"A library can hold up to {limit:N0} books.");
 
 /// <summary>
 /// Every write to a person's books goes through here, so each one gets a fresh sync version and
@@ -45,7 +48,7 @@ public sealed class LibraryService(AppDbContext db, TimeProvider clock, StorageG
             var created = book is null || book.DeletedAt is not null;
             if (book is null)
             {
-                await EnsureRoomAsync(userId, 1, ct);
+                await EnsureRoomAsync(user, 1, ct);
                 book = new Book { Id = id, UserId = userId, DateAdded = now };
                 db.Books.Add(book);
             }
@@ -94,7 +97,7 @@ public sealed class LibraryService(AppDbContext db, TimeProvider clock, StorageG
                     .ToDictionaryAsync(b => b.Id, ct);
 
                 var newBooks = ids.Count(id => !existing.ContainsKey(id));
-                if (newBooks > 0) await EnsureRoomAsync(userId, newBooks, ct);
+                if (newBooks > 0) await EnsureRoomAsync(user, newBooks, ct);
 
                 foreach (var change in request.Changes)
                 {
@@ -128,10 +131,12 @@ public sealed class LibraryService(AppDbContext db, TimeProvider clock, StorageG
         });
     }
 
-    private async Task EnsureRoomAsync(string userId, int adding, CancellationToken ct)
+    private async Task EnsureRoomAsync(AppUser user, int adding, CancellationToken ct)
     {
-        var count = await db.Books.CountAsync(b => b.UserId == userId && b.DeletedAt == null, ct);
-        if (count + adding > BookRules.MaxBooksPerUser) throw new LibraryLimitException();
+        var demo = string.Equals(user.Email, DemoAccount.Email, StringComparison.OrdinalIgnoreCase);
+        var limit = demo ? DemoAccount.MaxBooks : BookRules.MaxBooksPerUser;
+        var count = await db.Books.CountAsync(b => b.UserId == user.Id && b.DeletedAt == null, ct);
+        if (count + adding > limit) throw new LibraryLimitException(limit, demo);
     }
 
     /// <summary>Retries when another request for the same person bumped their sync version first

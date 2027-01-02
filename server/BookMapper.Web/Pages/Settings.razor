@@ -19,7 +19,20 @@
 
 <ErrorList Errors="_loadErrors" />
 
-@if (_profile is not null)
+@if (_profile is not null && IsDemo)
+{
+    <section class="panel">
+        <h2>You're in the demo account</h2>
+        <p class="muted">
+            Everyone trying BookMapper shares this account, so its shelf and settings can't be changed, and its library
+            holds up to @DemoAccount.MaxBooks books. Anything you add here may be seen or removed by the next visitor.
+        </p>
+        <div class="actions">
+            <a class="button" href="register">Create your own account</a>
+        </div>
+    </section>
+}
+else if (_profile is not null)
 {
     <section class="panel">
         <h2>Public shelf</h2>
@@ -68,6 +81,7 @@
 
 @code {
     private ProfileDto? _profile;
+    private bool IsDemo => string.Equals(_profile?.Email, DemoAccount.Email, StringComparison.OrdinalIgnoreCase);
     private string _handle = "";
     private bool _public, _busy, _shelfSaved, _copied;
     private IReadOnlyList<string> _loadErrors = [], _shelfErrors = [];

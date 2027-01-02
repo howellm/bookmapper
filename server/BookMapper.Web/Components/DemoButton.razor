@@ -1,0 +1,27 @@
+@* One click into the shared demo account, for people trying BookMapper out. *@
+@inject AuthService Auth
+@inject NavigationManager Navigation
+
+<button class="button @Class" type="button" @onclick="StartAsync" disabled="@_busy">@(_busy ? "Opening the demo…" : Label)</button>
+@if (_errors.Count > 0)
+{
+    <ErrorList Errors="_errors" />
+}
+
+@code {
+    [Parameter] public string Label { get; set; } = "Try the demo";
+    [Parameter] public string Class { get; set; } = "";
+
+    private bool _busy;
+    private IReadOnlyList<string> _errors = [];
+
+    private async Task StartAsync()
+    {
+        _busy = true;
+        _errors = [];
+        var result = await Auth.DemoAsync();
+        _busy = false;
+        if (result.Succeeded) Navigation.NavigateTo("library");
+        else _errors = result.Errors;
+    }
+}

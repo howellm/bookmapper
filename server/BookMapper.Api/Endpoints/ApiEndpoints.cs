@@ -17,6 +17,7 @@ public static class ApiEndpoints
             .WithTags("Auth")
             .MapIdentityApi<AppUser>()
             .RequireRateLimiting(RateLimits.Auth);
+        app.MapDemoAccount();
 
         var books = app.MapGroup("/api/books").WithTags("Books").RequireAuthorization();
         books.MapGet("/", ListBooks);
